@@ -437,7 +437,8 @@ type BadgeTone =
 const badgeTones: Record<BadgeTone, string> = {
   slate:
     'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 ring-slate-200/60 dark:ring-slate-700/60',
-  blue: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300 ring-brand-200/60 dark:ring-brand-500/30',
+  // Not the brand colour: a status looks the same in every colour theme
+  blue: 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300 ring-blue-200/60 dark:ring-blue-500/30',
   sky: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 ring-sky-200/60 dark:ring-sky-500/30',
   emerald:
     'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 ring-emerald-200/60 dark:ring-emerald-500/30',

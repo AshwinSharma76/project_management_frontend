@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { isPaletteId, type PaletteId } from '@/utils/palettes';
 import { runThemeWave, type WaveOrigin } from '@/utils/themeWave';
 
 type Theme = 'light' | 'dark';
@@ -15,10 +16,24 @@ interface ThemeContextValue {
   /** Pass an origin to spread the change from that point as a wave. */
   toggleTheme: (origin?: WaveOrigin) => void;
   setTheme: (theme: Theme) => void;
+  /** Colour theme; works together with light and dark. */
+  palette: PaletteId;
+  setPalette: (palette: PaletteId, origin?: WaveOrigin) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 const STORAGE_KEY = 'pm_theme';
+const PALETTE_KEY = 'pm_palette';
+
+function getInitialPalette(): PaletteId {
+  try {
+    const saved = localStorage.getItem(PALETTE_KEY);
+    if (isPaletteId(saved)) return saved;
+  } catch {
+    // ignore
+  }
+  return 'ocean';
+}
 
 function getInitialTheme(): Theme {
   try {
@@ -34,6 +49,7 @@ function getInitialTheme(): Theme {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(getInitialTheme);
+  const [palette, setPaletteState] = useState<PaletteId>(getInitialPalette);
 
   // Layout effect: the class must be set before the wave snapshots the page.
   useLayoutEffect(() => {
@@ -50,6 +66,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [theme]);
 
+  useLayoutEffect(() => {
+    // Ocean is what the stylesheet has without an attribute
+    if (palette === 'ocean') delete document.documentElement.dataset.palette;
+    else document.documentElement.dataset.palette = palette;
+    try {
+      localStorage.setItem(PALETTE_KEY, palette);
+    } catch {
+      // ignore
+    }
+  }, [palette]);
+
   const setTheme = useCallback((next: Theme) => setThemeState(next), []);
   const toggleTheme = useCallback((origin?: WaveOrigin) => {
     const apply = () =>
@@ -58,8 +85,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     else apply();
   }, []);
 
+  const setPalette = useCallback((next: PaletteId, origin?: WaveOrigin) => {
+    const apply = () => setPaletteState(next);
+    if (origin) runThemeWave(apply, origin);
+    else apply();
+  }, []);
+
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
+    <ThemeContext.Provider
+      value={{ theme, toggleTheme, setTheme, palette, setPalette }}
+    >
       {children}
     </ThemeContext.Provider>
   );

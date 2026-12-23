@@ -122,7 +122,7 @@ export function LoginPage() {
           style={{ x: counterX, y: counterY }}
           className="pointer-events-none absolute -bottom-24 -right-24"
         >
-          <div className="h-[28rem] w-[28rem] animate-drift rounded-full bg-sky-500/25 blur-3xl [animation-direction:alternate-reverse]" />
+          <div className="h-[28rem] w-[28rem] animate-drift rounded-full bg-accent/25 blur-3xl [animation-direction:alternate-reverse]" />
         </motion.div>
 
         <div className="relative flex items-center gap-3">

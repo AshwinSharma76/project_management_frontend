@@ -84,7 +84,7 @@ type AttendanceTab =
 const CAL_DOT: Record<string, string> = {
   PRESENT: 'bg-emerald-500',
   HALF_DAY: 'bg-amber-500',
-  LEAVE: 'bg-brand-500',
+  LEAVE: 'bg-blue-500',
   HOLIDAY: 'bg-cyan-500',
   WEEKEND: 'bg-slate-300 dark:bg-slate-600',
   ABSENT: 'bg-rose-500',

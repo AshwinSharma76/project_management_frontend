@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './palettes.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -17,6 +18,8 @@
   --color-brand-800: #1e40af;
   --color-brand-900: #1e3a8a;
   --color-brand-950: #172554;
+  /* Second colour of the theme, for glows and gradients */
+  --color-accent: #38bdf8;
 
   /* Entrance for tab panels. Fill mode is "backwards" only: a lingering
      transform would trap fixed-position modals inside the panel. */
@@ -24,6 +27,10 @@
 
   --animate-drift: drift 14s ease-in-out infinite alternate;
   --animate-wave-arm: wave-arm 0.8s ease-in-out infinite alternate;
+  --animate-flicker: flicker 0.45s ease-in-out infinite alternate;
+  --animate-burst: burst 2.2s ease-out infinite;
+  --animate-flag: flag 1.6s ease-in-out infinite alternate;
+  --animate-lantern: lantern 2.4s ease-in-out infinite alternate;
   --animate-float: float 3.5s ease-in-out infinite;
 
   @keyframes enter {
@@ -45,6 +52,50 @@
     }
     to {
       transform: rotate(14deg);
+    }
+  }
+
+  @keyframes flicker {
+    from {
+      transform: scale(1, 0.94) skewX(-2deg);
+    }
+    to {
+      transform: scale(0.96, 1.05) skewX(3deg);
+    }
+  }
+
+  @keyframes burst {
+    from {
+      transform: scale(0.2);
+      opacity: 0;
+    }
+    25% {
+      opacity: 1;
+    }
+    70% {
+      opacity: 0.9;
+    }
+    to {
+      transform: scale(1.1);
+      opacity: 0;
+    }
+  }
+
+  @keyframes flag {
+    from {
+      transform: skewY(-3deg);
+    }
+    to {
+      transform: skewY(3deg) scaleX(0.97);
+    }
+  }
+
+  @keyframes lantern {
+    from {
+      transform: rotate(-5deg);
+    }
+    to {
+      transform: rotate(5deg);
     }
   }
 

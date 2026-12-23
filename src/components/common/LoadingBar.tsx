@@ -24,7 +24,7 @@ export function LoadingBar() {
             opacity: 0,
             transition: { duration: 0.25, opacity: { delay: 0.15 } },
           }}
-          className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5 origin-left bg-gradient-to-r from-brand-500 to-cyan-400"
+          className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5 origin-left bg-gradient-to-r from-brand-500 to-accent"
         />
       )}
     </AnimatePresence>

@@ -6,14 +6,20 @@ export function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-const COLORS = ['#2563eb', '#60a5fa', '#06b6d4', '#10b981', '#f59e0b'];
+const COLORS = [
+  'var(--color-brand-600)',
+  'var(--color-brand-400)',
+  'var(--color-accent)',
+  '#10b981',
+  '#f59e0b',
+];
 // At Christmas: snowflakes, stars and a few presents
 const CHRISTMAS_PIECES = [
-  ['❄\uFE0E', '#60a5fa'],
+  ['❄\uFE0E', '#3b82f6'],
   ['★', '#f59e0b'],
-  ['❄\uFE0E', '#38bdf8'],
+  ['❄\uFE0E', '#0ea5e9'],
   ['★', '#ef4444'],
-  ['❄\uFE0E', '#93c5fd'],
+  ['❄\uFE0E', '#60a5fa'],
   ['🎁', ''],
 ] as const;
 
@@ -49,7 +55,8 @@ export function celebrate(): void {
       const [text, color] = CHRISTMAS_PIECES[i % CHRISTMAS_PIECES.length];
       piece.textContent = text;
       piece.style.cssText = `position:absolute;left:${x}px;top:${y}px;line-height:1;font-size:${size + 8}px;color:${color}`;
-    } else piece.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${size}px;height:${i % 3 ? size * 0.5 : size}px;border-radius:${i % 3 ? 1 : 9}px;background:${COLORS[i % COLORS.length]}`;
+    } else
+      piece.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${size}px;height:${i % 3 ? size * 0.5 : size}px;border-radius:${i % 3 ? 1 : 9}px;background:${COLORS[i % COLORS.length]}`;
     layer.append(piece);
     const angle = Math.random() * Math.PI * 2;
     const distance = 50 + Math.random() * 110;

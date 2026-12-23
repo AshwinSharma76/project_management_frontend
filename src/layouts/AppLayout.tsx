@@ -33,6 +33,7 @@ import { Avatar, BrandMark, PageSkeleton, Select } from '@/components/ui';
 import { ChristmasDecor } from '@/components/common/ChristmasDecor';
 import { LoadingBar } from '@/components/common/LoadingBar';
 import { NotificationBell } from '@/components/common/NotificationBell';
+import { PalettePicker } from '@/components/common/PalettePicker';
 import { SeasonalBackground } from '@/components/common/SeasonalBackground';
 
 interface NavEntry {
@@ -384,6 +385,8 @@ export function AppLayout() {
                 )}
               </motion.span>
             </button>
+
+            <PalettePicker />
 
             <NotificationBell />
 

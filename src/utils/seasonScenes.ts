@@ -97,10 +97,16 @@ function falling(
         ctx.rotate(p.phase + t * p.spin);
         // Turning around its own axis makes a piece look thin for a moment
         ctx.scale(0.35 + 0.65 * Math.abs(Math.cos(t * 0.9 + p.phase)), 1);
-        ctx.globalAlpha = dark ? 0.75 : 0.8;
+        ctx.globalAlpha = dark ? 0.75 : 0.95;
         ctx.fillStyle = p.color;
         ctx.strokeStyle = p.color;
         shape(ctx, p.size);
+        if (!dark && p.color === '#ffffff') {
+          // White on a light page needs an outline
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
         ctx.restore();
       }
     };
@@ -116,7 +122,7 @@ const snow: LayerFactory = (w, h) => {
     star: i % 5 === 0,
   }));
   return ({ ctx, w, h, dark, t, dt }) => {
-    const color = dark ? '#e0ecff' : '#7fb0ee';
+    const color = dark ? '#e0ecff' : '#3f7fd6';
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
     ctx.lineCap = 'round';
@@ -128,9 +134,9 @@ const snow: LayerFactory = (w, h) => {
         f.x = Math.random();
       }
       if (f.x > 1.02) f.x = -0.02;
-      ctx.globalAlpha = f.depth * (dark ? 0.75 : 0.8);
+      ctx.globalAlpha = dark ? f.depth * 0.75 : 0.35 + f.depth * 0.6;
       if (!f.star) {
-        dot(ctx, f.x * w, f.y * h, f.depth * 3);
+        dot(ctx, f.x * w, f.y * h, f.depth * (dark ? 3 : 3.4));
         continue;
       }
       const r = f.depth * 8;
@@ -160,8 +166,8 @@ const snow: LayerFactory = (w, h) => {
 const snowGround: LayerFactory = () => {
   return ({ ctx, w, h, dark }) => {
     for (const [height, wave, shift, light, night] of [
-      [26, 210, 0, '#dbe9fb', '#1c2b45'],
-      [15, 150, 2, '#ffffff', '#2a3d5e'],
+      [26, 210, 0, '#a9c8f0', 'rgba(203, 213, 225, 0.1)'],
+      [15, 150, 2, '#d3e4fa', 'rgba(203, 213, 225, 0.13)'],
     ] as const) {
       ctx.fillStyle = dark ? night : light;
       ctx.beginPath();
@@ -182,7 +188,7 @@ const rain: LayerFactory = (w, h) => {
     depth: rand(0.4, 1),
   }));
   return ({ ctx, w, h, dark, dt }) => {
-    ctx.strokeStyle = dark ? '#7dd3fc' : '#3b82f6';
+    ctx.strokeStyle = dark ? '#7dd3fc' : '#1d4ed8';
     ctx.lineCap = 'round';
     for (const d of drops) {
       d.y += (d.depth * 520 * dt) / h;
@@ -192,7 +198,7 @@ const rain: LayerFactory = (w, h) => {
         d.x = rand(0, 1.08);
       }
       const [x, y] = [d.x * w, d.y * h];
-      ctx.globalAlpha = d.depth * 0.6;
+      ctx.globalAlpha = d.depth * (dark ? 0.6 : 0.75);
       ctx.lineWidth = d.depth * 1.9;
       ctx.beginPath();
       ctx.moveTo(x, y);
@@ -213,12 +219,12 @@ const sun: LayerFactory = () => {
   return ({ ctx, w, top, dark, t }) => {
     const [x, y] = [w - 70, top + 10];
     const r = Math.min(w * 0.5, 480);
-    glow(ctx, x, y, r, '251, 191, 36', dark ? 0.2 : 0.38);
+    glow(ctx, x, y, r, '251, 191, 36', dark ? 0.2 : 0.48);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(t * 0.05);
     const ray = ctx.createRadialGradient(0, 0, 40, 0, 0, r);
-    ray.addColorStop(0, `rgba(251, 191, 36, ${dark ? 0.16 : 0.3})`);
+    ray.addColorStop(0, `rgba(251, 191, 36, ${dark ? 0.16 : 0.42})`);
     ray.addColorStop(1, 'rgba(251, 191, 36, 0)');
     ctx.fillStyle = ray;
     for (let i = 0; i < 12; i++) {
@@ -230,7 +236,7 @@ const sun: LayerFactory = () => {
       ctx.fill();
     }
     ctx.restore();
-    ctx.fillStyle = dark ? '#d9a21b' : '#fcd34d';
+    ctx.fillStyle = dark ? '#d9a21b' : '#fbbf24';
     dot(ctx, x, y, 40);
   };
 };
@@ -244,7 +250,8 @@ const motes: LayerFactory = (w, h) => {
     speed: rand(8, 24),
     phase: rand(0, TAU),
   }));
-  return ({ ctx, w, h, t, dt }) => {
+  return ({ ctx, w, h, dark, t, dt }) => {
+    const color = dark ? '245, 158, 11' : '217, 119, 6';
     for (const l of lights) {
       l.y -= (l.speed * dt) / h;
       if (l.y < -0.02) {
@@ -253,9 +260,9 @@ const motes: LayerFactory = (w, h) => {
       }
       const x = l.x * w + Math.sin(t * 0.5 + l.phase) * 18;
       const alpha = 0.35 + 0.35 * Math.sin(t * 1.4 + l.phase);
-      glow(ctx, x, l.y * h, l.r * 5, '245, 158, 11', alpha * 0.6);
-      ctx.fillStyle = `rgba(245, 158, 11, ${alpha})`;
-      dot(ctx, x, l.y * h, l.r);
+      glow(ctx, x, l.y * h, l.r * 5, color, alpha * 0.6);
+      ctx.fillStyle = `rgba(${color}, ${dark ? alpha : 0.3 + alpha})`;
+      dot(ctx, x, l.y * h, dark ? l.r : l.r * 1.3);
     }
   };
 };
@@ -271,7 +278,7 @@ function garland(colors: readonly string[]): LayerFactory {
         const p = (x % span) / span;
         return top + 1 + 4 * sag * p * (1 - p);
       };
-      ctx.strokeStyle = dark ? '#475569' : '#94a3b8';
+      ctx.strokeStyle = '#475569';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(0, yAt(0));
@@ -284,7 +291,7 @@ function garland(colors: readonly string[]): LayerFactory {
         const y = yAt(x) + 4;
         const color = colors[i % colors.length];
         const on = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.9);
-        glow(ctx, x, y, 15, color, on * (dark ? 0.6 : 0.45));
+        glow(ctx, x, y, 15, color, on * (dark ? 0.6 : 0.7));
         ctx.fillStyle = `rgba(${color}, ${0.5 + on * 0.5})`;
         ctx.beginPath();
         ctx.ellipse(x, y, 2.8, 4.2, 0, 0, TAU);
@@ -294,47 +301,54 @@ function garland(colors: readonly string[]): LayerFactory {
   };
 }
 
-/** Oil lamps along the bottom edge. */
-const diyas: LayerFactory = () => {
+/** Half a rangoli on the bottom edge, near the right corner; turns slowly. */
+const rangoli: LayerFactory = () => {
+  // Rings from the outside in: petals, distance, length, half width, colour
+  const rings = [
+    [16, 74, 26, 9, '#ec4899'],
+    [16, 56, 22, 8, '#f59e0b'],
+    [12, 36, 22, 8, '#22c55e'],
+    [8, 16, 20, 8, '#8b5cf6'],
+  ] as const;
   return ({ ctx, w, h, dark, t }) => {
-    const count = Math.max(3, Math.round(w / 150));
-    for (let i = 0; i < count; i++) {
-      const x = ((i + 0.5) * w) / count;
-      const y = h - 17;
-      const flicker =
-        Math.sin(t * 9 + i * 2) * 0.6 + Math.sin(t * 5.3 + i) * 0.7;
-      glow(
-        ctx,
-        x,
-        y - 12,
-        58,
-        '251, 146, 60',
-        (dark ? 0.42 : 0.34) + flicker * 0.03,
-      );
-
-      ctx.fillStyle = '#b45309';
-      ctx.beginPath();
-      ctx.moveTo(x - 17, y - 2);
-      ctx.quadraticCurveTo(x, y + 25, x + 17, y - 2);
-      ctx.fill();
-      ctx.fillStyle = '#d97706';
-      ctx.beginPath();
-      ctx.ellipse(x, y - 2, 17, 4, 0, 0, TAU);
-      ctx.fill();
-
-      for (const [size, color] of [
-        [1, '#f97316'],
-        [0.55, '#fde68a'],
-      ] as const) {
-        const tip = y - 5 - (17 + flicker * 1.6) * size;
+    const x = w - Math.min(130, w * 0.3);
+    glow(ctx, x, h, 170, '251, 146, 60', dark ? 0.3 : 0.24);
+    ctx.save();
+    ctx.translate(x, h);
+    ctx.globalAlpha = dark ? 0.8 : 0.85;
+    rings.forEach(([count, from, length, half, color], ring) => {
+      ctx.save();
+      // Neighbouring rings turn in opposite directions
+      ctx.rotate(t * 0.05 * (ring % 2 ? -1 : 1));
+      for (let i = 0; i < count; i++) {
+        ctx.rotate(TAU / count);
         ctx.fillStyle = color;
         ctx.beginPath();
-        ctx.moveTo(x + flicker, tip);
-        ctx.quadraticCurveTo(x + 7 * size, y - 6, x, y - 3);
-        ctx.quadraticCurveTo(x - 7 * size, y - 6, x + flicker, tip);
+        ctx.moveTo(0, -from);
+        ctx.quadraticCurveTo(
+          half * 1.6,
+          -from - length * 0.55,
+          0,
+          -from - length,
+        );
+        ctx.quadraticCurveTo(-half * 1.6, -from - length * 0.55, 0, -from);
         ctx.fill();
+        ctx.fillStyle = '#fde68a';
+        dot(ctx, 0, -from - length * 0.5, 1.8);
+        if (ring === 0) {
+          // Small lights around the edge, twinkling one after the other
+          const on = 0.5 + 0.5 * Math.sin(t * 2 + i * 1.7);
+          ctx.fillStyle = `rgba(245, 158, 11, ${0.35 + on * 0.65})`;
+          dot(ctx, 0, -from - length - 8, 2 + on);
+        }
       }
-    }
+      ctx.restore();
+    });
+    ctx.fillStyle = '#f97316';
+    dot(ctx, 0, 0, 14);
+    ctx.fillStyle = '#fde047';
+    dot(ctx, 0, 0, 7);
+    ctx.restore();
   };
 };
 
@@ -380,7 +394,7 @@ const fireworks: LayerFactory = () => {
       const out = (q: number) => 1 - (1 - Math.max(0, q)) ** 3;
       const drop = 34 * p * p;
       glow(ctx, b.x, b.y, 90, b.color, (1 - p) ** 3 * 0.35);
-      ctx.strokeStyle = `rgba(${b.color}, ${(1 - p) * (dark ? 0.85 : 0.7)})`;
+      ctx.strokeStyle = `rgba(${b.color}, ${dark ? (1 - p) * 0.85 : Math.min(1, (1 - p) * 1.7)})`;
       ctx.beginPath();
       for (const s of b.sparks) {
         const [cos, sin] = [Math.cos(s.angle), Math.sin(s.angle)];
@@ -428,8 +442,8 @@ const powder: LayerFactory = (w, h) => {
       const alpha = Math.sin(p * Math.PI);
       const r = c.r * (0.45 + 0.55 * Math.sqrt(p));
       const [x, y] = [c.x * w, c.y * h];
-      glow(ctx, x, y, r, c.color, alpha * (dark ? 0.26 : 0.34));
-      ctx.fillStyle = `rgba(${c.color}, ${alpha * 0.55})`;
+      glow(ctx, x, y, r, c.color, alpha * (dark ? 0.26 : 0.55));
+      ctx.fillStyle = `rgba(${c.color}, ${alpha * (dark ? 0.55 : 0.95)})`;
       for (const g of c.grains) {
         dot(
           ctx,
@@ -442,14 +456,233 @@ const powder: LayerFactory = (w, h) => {
   };
 };
 
+/** Lohri bonfire near the bottom right corner. */
+const bonfire: LayerFactory = () => {
+  const sparks = many(26, () => ({
+    age: Math.random(),
+    side: rand(-1, 1),
+    speed: rand(0.25, 0.5),
+    phase: rand(0, TAU),
+  }));
+  return ({ ctx, w, h, dark, t, dt }) => {
+    const x = w - Math.min(130, w * 0.25);
+    const y = h - 16;
+    const flicker = Math.sin(t * 8) * 0.5 + Math.sin(t * 13.7) * 0.5;
+    glow(
+      ctx,
+      x,
+      y - 40,
+      230,
+      '249, 115, 22',
+      (dark ? 0.4 : 0.3) + flicker * 0.02,
+    );
+
+    // Three tongues of flame, each with a lighter one inside
+    for (const [size, color] of [
+      [1, '#ea580c'],
+      [0.7, '#f59e0b'],
+      [0.4, '#fde68a'],
+    ] as const) {
+      ctx.fillStyle = color;
+      for (const [offset, height, speed] of [
+        [-19, 58, 7.1],
+        [19, 64, 8.3],
+        [0, 98, 6.2],
+      ] as const) {
+        const tall = (height + Math.sin(t * speed + offset) * 8) * size;
+        const lean = Math.sin(t * speed * 0.7 + offset) * 6 * size;
+        const half = 20 * size;
+        const fx = x + offset;
+        ctx.beginPath();
+        ctx.moveTo(fx - half, y - 6);
+        ctx.bezierCurveTo(
+          fx - half * 1.3,
+          y - tall * 0.5,
+          fx + lean - 3,
+          y - tall * 0.6,
+          fx + lean,
+          y - tall,
+        );
+        ctx.bezierCurveTo(
+          fx + lean + 5,
+          y - tall * 0.6,
+          fx + half * 1.3,
+          y - tall * 0.5,
+          fx + half,
+          y - 6,
+        );
+        ctx.fill();
+      }
+    }
+
+    // Crossed logs
+    ctx.lineCap = 'round';
+    for (const [from, to, color] of [
+      [-46, 34, '#78350f'],
+      [46, -34, '#92400e'],
+    ] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.moveTo(x + from, y + 6);
+      ctx.lineTo(x + to, y - 9);
+      ctx.stroke();
+    }
+
+    for (const s of sparks) {
+      s.age += s.speed * dt;
+      if (s.age > 1) s.age = 0;
+      const sx = x + s.side * (14 + s.age * 60) + Math.sin(t * 2 + s.phase) * 8;
+      ctx.fillStyle = `rgba(249, 115, 22, ${(1 - s.age) * 0.9})`;
+      dot(ctx, sx, y - 50 - s.age * Math.min(320, h * 0.5), 2.2 - s.age);
+    }
+  };
+};
+
+/** Popcorn and rewri, which are thrown into the Lohri fire. */
+const popcorn: Shape = (ctx, s) => {
+  dot(ctx, -s * 0.5, 0, s * 0.6);
+  dot(ctx, s * 0.5, -s * 0.1, s * 0.6);
+  dot(ctx, 0, -s * 0.5, s * 0.6);
+};
+
+const FESTIVE_COLORS = [
+  '#ef4444',
+  '#f59e0b',
+  '#22c55e',
+  '#3b82f6',
+  '#ec4899',
+  '#8b5cf6',
+];
+
+const kites: LayerFactory = (w, h) => {
+  const all = many(amount(w, h, 110_000, 13), (i) => ({
+    x: Math.random(),
+    y: rand(0.12, 0.85),
+    size: rand(15, 27),
+    speed: rand(5, 14),
+    phase: rand(0, TAU),
+    color: FESTIVE_COLORS[i % FESTIVE_COLORS.length],
+    second: FESTIVE_COLORS[(i + 1) % FESTIVE_COLORS.length],
+  }));
+  return ({ ctx, w, h, dark, t, dt }) => {
+    for (const k of all) {
+      k.x += (k.speed * dt) / w;
+      if (k.x > 1.08) k.x = -0.08;
+      const x = k.x * w + Math.sin(t * 0.7 + k.phase) * 22;
+      const y = k.y * h + Math.sin(t * 1.1 + k.phase * 2) * 14;
+      const s = k.size;
+
+      ctx.globalAlpha = dark ? 0.35 : 0.75;
+      ctx.strokeStyle = dark ? '#cbd5e1' : '#64748b';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x - s * 2, y + s * 5, x - s * 6, y + s * 8);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(0.3 + Math.sin(t * 1.3 + k.phase) * 0.22);
+      ctx.globalAlpha = dark ? 0.8 : 1;
+      // Left and right half in two colours
+      for (const [side, color] of [
+        [-1, k.color],
+        [1, k.second],
+      ] as const) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(side * s * 0.85, 0);
+        ctx.lineTo(0, s);
+        ctx.fill();
+      }
+      ctx.fillStyle = k.color;
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.8);
+      ctx.lineTo(-s * 0.3, s * 1.35);
+      ctx.lineTo(s * 0.3, s * 1.35);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, -s);
+      ctx.lineTo(0, s);
+      ctx.moveTo(-s * 0.85, 0);
+      ctx.quadraticCurveTo(0, -s * 0.5, s * 0.85, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+};
+
+const balloons: LayerFactory = (w, h) => {
+  const all = many(amount(w, h, 75_000, 18), (i) => ({
+    x: Math.random(),
+    y: Math.random(),
+    r: rand(12, 21),
+    speed: rand(16, 34),
+    phase: rand(0, TAU),
+    color: FESTIVE_COLORS[i % FESTIVE_COLORS.length],
+  }));
+  return ({ ctx, w, h, dark, t, dt }) => {
+    for (const b of all) {
+      b.y -= (b.speed * dt) / h;
+      if (b.y < -0.12) {
+        b.y = 1.08;
+        b.x = Math.random();
+      }
+      const x = b.x * w + Math.sin(t * 0.7 + b.phase) * 14;
+      const y = b.y * h;
+      const sway = Math.sin(t * 1.6 + b.phase) * 5;
+      ctx.globalAlpha = dark ? 0.7 : 0.92;
+      ctx.strokeStyle = dark ? '#94a3b8' : '#64748b';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x, y + b.r * 1.3);
+      ctx.quadraticCurveTo(x + sway, y + b.r * 2.4, x - sway, y + b.r * 3.6);
+      ctx.stroke();
+
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.ellipse(x, y, b.r, b.r * 1.2, 0, 0, TAU);
+      ctx.moveTo(x, y + b.r * 1.12);
+      ctx.lineTo(x - 4, y + b.r * 1.4);
+      ctx.lineTo(x + 4, y + b.r * 1.4);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(
+        x - b.r * 0.38,
+        y - b.r * 0.5,
+        b.r * 0.16,
+        b.r * 0.32,
+        0.5,
+        0,
+        TAU,
+      );
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+};
+
 const LAYERS: Record<SceneName, LayerFactory[]> = {
   christmas: [snow, snowGround],
   newyear: [fireworks, garland(['245, 158, 11', '59, 130, 246'])],
+  lohri: [falling(popcorn, ['#fcd34d', '#e7b768', '#d97706'], [4, 7]), bonfire],
+  sankranti: [sun, kites],
+  children: [balloons],
   tricolor: [falling(petal, ['#ff9933', '#ffffff', '#138808'], [8, 14])],
   holi: [powder],
-  diwali: [fireworks, motes, diyas, garland(['245, 158, 11', '249, 115, 22'])],
+  diwali: [
+    fireworks,
+    motes,
+    rangoli,
+    garland(['245, 158, 11', '249, 115, 22']),
+  ],
   winter: [snow, snowGround],
-  spring: [falling(petal, ['#f9a8d4', '#f472b6', '#fbcfe8'], [7, 13])],
+  spring: [falling(petal, ['#f9a8d4', '#f472b6', '#ec4899'], [7, 13])],
   summer: [sun, motes],
   monsoon: [rain],
   autumn: [

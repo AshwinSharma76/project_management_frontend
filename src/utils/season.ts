@@ -3,9 +3,12 @@
 export const SCENES = {
   christmas: 'Christmas',
   newyear: 'New Year',
-  tricolor: 'Tricolour',
+  lohri: 'Lohri',
+  sankranti: 'Makar Sankranti / Pongal',
+  tricolor: 'Republic / Independence Day',
   holi: 'Holi',
   diwali: 'Diwali',
+  children: "Children's Day",
   winter: 'Winter',
   spring: 'Spring',
   summer: 'Summer',
@@ -26,36 +29,98 @@ const DIWALI = [
 ];
 const HOLI = ['2027-03-22', '2028-03-11', '2029-03-01', '2030-03-20'];
 
-/** True from `before` days before one of the dates until `after` days after. */
-function isAround(
-  dates: string[],
-  today: Date,
-  before: number,
-  after: number,
-): boolean {
-  return dates.some((date) => {
-    const [year, month, day] = date.split('-').map(Number);
-    const days = Math.round(
-      (today.getTime() - new Date(year, month - 1, day).getTime()) / 86_400_000,
-    );
-    return days >= -before && days <= after;
-  });
-}
+// Festivals on a fixed date; month and day as one number, 1225 is 25 December.
+const FIXED: Record<number, SceneName> = {
+  101: 'newyear',
+  113: 'lohri',
+  114: 'sankranti',
+  126: 'tricolor',
+  815: 'tricolor',
+  1114: 'children',
+  1225: 'christmas',
+};
 
+/** A festival only on its own day, the season on every other day. */
 export function sceneForDate(date: Date): SceneName {
-  const today = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  // Month and day as one number: 1225 is 25 December
-  const md = (today.getMonth() + 1) * 100 + today.getDate();
+  const md = (date.getMonth() + 1) * 100 + date.getDate();
+  const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-  if (md >= 1231 || md <= 102) return 'newyear';
-  if (md >= 1218 && md <= 1227) return 'christmas';
-  if (md === 125 || md === 126 || md === 814 || md === 815) return 'tricolor';
-  if (isAround(DIWALI, today, 4, 2)) return 'diwali';
-  if (isAround(HOLI, today, 2, 1)) return 'holi';
+  if (DIWALI.includes(iso)) return 'diwali';
+  if (HOLI.includes(iso)) return 'holi';
+  if (FIXED[md]) return FIXED[md];
 
   if (md >= 1201 || md < 215) return 'winter';
   if (md < 401) return 'spring';
   if (md < 701) return 'summer';
   if (md < 1001) return 'monsoon';
   return 'autumn';
+}
+
+export interface Greeting {
+  title: string;
+  message: string;
+}
+
+const REPUBLIC_DAY: Greeting = {
+  title: 'Happy Republic Day',
+  message:
+    'Proud of our Constitution and of the people who build this country every day. Jai Hind!',
+};
+
+const INDEPENDENCE_DAY: Greeting = {
+  title: 'Happy Independence Day',
+  message:
+    'Saluting everyone who gave us our freedom. Let us use it to build something great. Jai Hind!',
+};
+
+const GREETINGS: Partial<Record<SceneName, Greeting>> = {
+  newyear: {
+    title: 'Happy New Year',
+    message:
+      'May the new year bring you good health, fresh ideas and plenty of wins with your team.',
+  },
+  lohri: {
+    title: 'Happy Lohri',
+    message:
+      'May the warmth of the bonfire fill your home with joy, good health and prosperity.',
+  },
+  sankranti: {
+    title: 'Happy Makar Sankranti',
+    message:
+      'May your goals fly as high as the kites today. Happy Pongal, Uttarayan and Magh Bihu too!',
+  },
+  holi: {
+    title: 'Happy Holi',
+    message:
+      'May your days be as bright as the colours of Holi, full of laughter, sweets and good friends.',
+  },
+  diwali: {
+    title: 'Happy Diwali',
+    message:
+      'May the light of the diyas bring happiness, success and peace to you and your family.',
+  },
+  children: {
+    title: "Happy Children's Day",
+    message:
+      'Stay curious, keep asking questions and never lose the child in you.',
+  },
+  christmas: {
+    title: 'Merry Christmas',
+    message:
+      'Wishing you and your family a season full of joy, warmth and time with the people you love.',
+  },
+};
+
+/** Greeting for the festival a scene stands for; null for a plain season. */
+export function festivalGreeting(
+  scene: SceneName | null,
+  date: Date,
+): Greeting | null {
+  if (!scene) return null;
+  if (scene === 'tricolor') {
+    // One scene for both days: July to September is about 15 August
+    const month = date.getMonth();
+    return month >= 6 && month <= 8 ? INDEPENDENCE_DAY : REPUBLIC_DAY;
+  }
+  return GREETINGS[scene] ?? null;
 }

@@ -8,6 +8,12 @@ export interface PermissionRow extends PermissionItem {
   note?: ReactNode;
 }
 
+/** "USER_ACCESS_MANAGE" -> "User access manage" */
+const permissionTitle = (code: string) => {
+  const words = code.replace(/_/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 /** Permission switches grouped by module; nothing is sent before "Save". */
 export function PermissionDrawer({
   title,
@@ -66,10 +72,10 @@ export function PermissionDrawer({
                       >
                         <div className="min-w-0">
                           <p className="font-semibold text-slate-900 dark:text-white">
-                            {r.description}
+                            {permissionTitle(r.code)}
                           </p>
-                          <p className="break-all text-[11px] text-slate-500 dark:text-slate-400">
-                            {r.code}
+                          <p className="mt-0.5 leading-relaxed text-slate-600 dark:text-slate-300">
+                            {r.description}
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
@@ -78,7 +84,7 @@ export function PermissionDrawer({
                             checked={r.checked}
                             disabled={r.disabled || saving}
                             onChange={(next) => onToggle(r, next)}
-                            label={r.code}
+                            label={permissionTitle(r.code)}
                           />
                         </div>
                       </div>

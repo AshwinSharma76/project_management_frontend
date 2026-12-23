@@ -30,7 +30,8 @@ import {
   isOverdueDate,
 } from '@/utils/format';
 import { getAttendanceState, getBreakSeconds } from '@/utils/attendance';
-import { SantaSleigh } from '@/components/common/SantaSleigh';
+import { FestivalBanner } from '@/components/common/FestivalBanner';
+import { festivalGreeting } from '@/utils/season';
 import { useSeason } from '@/hooks/useSeason';
 import { useLiveElapsed } from '@/hooks/useLiveElapsed';
 import { cn } from '@/utils/cn';
@@ -58,13 +59,8 @@ const STATUS_COLORS: Record<string, string> = {
   DONE: '#059669',
 };
 
-function getGreeting(christmas: boolean): string {
-  const now = new Date();
-  const day = now.getDate();
-  if (christmas && now.getMonth() === 11 && (day === 24 || day === 25)) {
-    return 'Merry Christmas';
-  }
-  const h = now.getHours();
+function getGreeting(): string {
+  const h = new Date().getHours();
   if (h < 12) return 'Good morning';
   if (h < 17) return 'Good afternoon';
   return 'Good evening';
@@ -73,6 +69,7 @@ function getGreeting(christmas: boolean): string {
 export function DashboardPage() {
   const { user, can } = useAuth();
   const { scene } = useSeason();
+  const festival = festivalGreeting(scene, new Date());
   const queryClient = useQueryClient();
   const [workMode, setWorkMode] = useState<WorkMode>('OFFICE');
 
@@ -151,7 +148,7 @@ export function DashboardPage() {
           animate={{ opacity: 1, y: 0 }}
           className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 p-6 text-white shadow-lg shadow-brand-600/20 lg:col-span-2"
         >
-          <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 animate-drift rounded-full bg-sky-300/25 blur-2xl" />
+          <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 animate-drift rounded-full bg-accent/30 blur-2xl" />
           <div className="pointer-events-none absolute -bottom-20 left-1/4 h-44 w-44 animate-drift rounded-full bg-brand-400/30 blur-2xl [animation-direction:alternate-reverse]" />
           <div className="relative flex h-full items-center justify-between gap-6">
             {/* Above the sleigh, which flies past behind the text */}
@@ -164,7 +161,7 @@ export function DashboardPage() {
                 }).format(new Date())}
               </p>
               <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-                {`${getGreeting(scene === 'christmas')}, ${user?.fullName.split(' ')[0]}`
+                {`${festival?.title ?? getGreeting()}, ${user?.fullName.split(' ')[0]}`
                   .split(' ')
                   .map((word, i) => (
                     <motion.span
@@ -178,6 +175,17 @@ export function DashboardPage() {
                     </motion.span>
                   ))}
               </h1>
+              {festival && (
+                <motion.p
+                  key={festival.title}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.5 }}
+                  className="mt-1.5 max-w-sm text-sm font-medium text-white"
+                >
+                  {festival.message}
+                </motion.p>
+              )}
               <p className="mt-1.5 max-w-md text-sm text-brand-100/90">
                 {dash?.myTasks
                   ? `You have ${dash.myTasks.open} open task${dash.myTasks.open === 1 ? '' : 's'}${dash.myTasks.overdue > 0 ? `, including ${dash.myTasks.overdue} overdue` : ''}.`
@@ -203,7 +211,13 @@ export function DashboardPage() {
                 )}
               </div>
             </div>
-            <SantaSleigh className="absolute -bottom-4 -right-3 w-32 sm:static sm:ml-auto sm:w-auto sm:min-w-0 sm:max-w-60 sm:flex-1" />
+            <FestivalBanner
+              className={cn(
+                'absolute -bottom-4 -right-3 w-32 sm:static sm:ml-auto sm:w-auto sm:max-w-60 sm:flex-1',
+                // The progress ring needs some of the space
+                myTotal > 0 ? 'sm:min-w-36' : 'sm:min-w-48',
+              )}
+            />
             {myTotal > 0 && (
               <ProgressRing
                 value={(myDone / myTotal) * 100}

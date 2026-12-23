@@ -1,0 +1,333 @@
+/* Colour themes. "Ocean Blue" is the default and lives in global.css; the
+   others replace its brand colours and tint its greys through the same
+   variables. Status colours (blue, green, amber, red) never change.
+   brand-600 carries white text, so keep it dark enough (contrast 4.5). */
+
+/* Greys keep their lightness; only the tint and its strength differ. */
+:root[data-palette] {
+  --color-slate-50: oklch(0.984 calc(0.003 * var(--tint)) var(--tint-hue));
+  --color-slate-100: oklch(0.968 calc(0.007 * var(--tint)) var(--tint-hue));
+  --color-slate-200: oklch(0.929 calc(0.013 * var(--tint)) var(--tint-hue));
+  --color-slate-300: oklch(0.869 calc(0.022 * var(--tint)) var(--tint-hue));
+  --color-slate-400: oklch(0.704 calc(0.04 * var(--tint)) var(--tint-hue));
+  --color-slate-500: oklch(0.554 calc(0.046 * var(--tint)) var(--tint-hue));
+  --color-slate-600: oklch(0.446 calc(0.043 * var(--tint)) var(--tint-hue));
+  --color-slate-700: oklch(0.372 calc(0.044 * var(--tint)) var(--tint-hue));
+  --color-slate-800: oklch(0.279 calc(0.041 * var(--tint)) var(--tint-hue));
+  --color-slate-900: oklch(0.208 calc(0.042 * var(--tint)) var(--tint-hue));
+  --color-slate-950: oklch(0.129 calc(0.042 * var(--tint)) var(--tint-hue));
+  --bg: oklch(0.977 calc(0.018 * var(--tint)) var(--tint-hue));
+  --surface-muted: var(--color-slate-100);
+  --border: var(--color-slate-200);
+  --text: var(--color-slate-900);
+  --text-muted: var(--color-slate-500);
+}
+
+:root[data-palette].dark {
+  --bg: oklch(0.165 calc(0.03 * var(--tint)) var(--tint-hue));
+  --surface: var(--color-slate-900);
+  --surface-muted: var(--color-slate-800);
+  --border: var(--color-slate-800);
+  --text: var(--color-slate-50);
+  --text-muted: var(--color-slate-400);
+}
+
+/* Teal with sky blue */
+[data-palette='lagoon'] {
+  --tint-hue: 200;
+  --tint: 0.7;
+  --color-accent: #38bdf8;
+  --color-brand-50: #f0fdfa;
+  --color-brand-100: #ccfbf1;
+  --color-brand-200: #99f6e4;
+  --color-brand-300: #5eead4;
+  --color-brand-400: #2dd4bf;
+  --color-brand-500: #0d9488;
+  --color-brand-600: #0f766e;
+  --color-brand-700: #115e59;
+  --color-brand-800: #134e4a;
+  --color-brand-900: #123f3d;
+  --color-brand-950: #042f2e;
+}
+
+/* Green with gold */
+[data-palette='forest'] {
+  --tint-hue: 150;
+  --tint: 0.45;
+  --color-accent: #facc15;
+  --color-brand-50: #f0fdf4;
+  --color-brand-100: #dcfce7;
+  --color-brand-200: #bbf7d0;
+  --color-brand-300: #86efac;
+  --color-brand-400: #4ade80;
+  --color-brand-500: #16a34a;
+  --color-brand-600: #15803d;
+  --color-brand-700: #166534;
+  --color-brand-800: #14532d;
+  --color-brand-900: #0f3d22;
+  --color-brand-950: #052e16;
+}
+
+/* Orange with coral */
+[data-palette='sunset'] {
+  --tint-hue: 45;
+  --tint: 0.4;
+  --color-accent: #fb7185;
+  --color-brand-50: #fff7ed;
+  --color-brand-100: #ffedd5;
+  --color-brand-200: #fed7aa;
+  --color-brand-300: #fdba74;
+  --color-brand-400: #fb923c;
+  --color-brand-500: #ea580c;
+  --color-brand-600: #c2410c;
+  --color-brand-700: #9a3412;
+  --color-brand-800: #7c2d12;
+  --color-brand-900: #5f2210;
+  --color-brand-950: #431407;
+}
+
+/* Pink with apricot */
+[data-palette='rose'] {
+  --tint-hue: 355;
+  --tint: 0.45;
+  --color-accent: #fb923c;
+  --color-brand-50: #fdf2f8;
+  --color-brand-100: #fce7f3;
+  --color-brand-200: #fbcfe8;
+  --color-brand-300: #f9a8d4;
+  --color-brand-400: #f472b6;
+  --color-brand-500: #db2777;
+  --color-brand-600: #be185d;
+  --color-brand-700: #9d174d;
+  --color-brand-800: #831843;
+  --color-brand-900: #65102f;
+  --color-brand-950: #500724;
+}
+
+/* Charcoal with gold */
+[data-palette='graphite'] {
+  --tint-hue: 286;
+  --tint: 0.12;
+  --color-accent: #fbbf24;
+  --color-brand-50: #f4f4f5;
+  --color-brand-100: #e4e4e7;
+  --color-brand-200: #d4d4d8;
+  --color-brand-300: #b4b4bc;
+  --color-brand-400: #a1a1aa;
+  --color-brand-500: #52525b;
+  --color-brand-600: #3f3f46;
+  --color-brand-700: #27272a;
+  --color-brand-800: #202023;
+  --color-brand-900: #18181b;
+  --color-brand-950: #09090b;
+}
+
+/* Charcoal would disappear on a dark page */
+[data-palette='graphite'].dark {
+  --color-brand-500: #a1a1aa;
+  --color-brand-600: #63636b;
+  --color-brand-700: #52525b;
+  --color-brand-800: #3f3f46;
+  --color-brand-900: #27272a;
+}
+
+/* Cyan with ice blue */
+[data-palette='arctic'] {
+  --tint-hue: 222;
+  --tint: 0.8;
+  --color-accent: #a5f3fc;
+  --color-brand-50: #f0f9fd;
+  --color-brand-100: #dff2fa;
+  --color-brand-200: #bde6f5;
+  --color-brand-300: #8bd2eb;
+  --color-brand-400: #50b6d7;
+  --color-brand-500: #0684a3;
+  --color-brand-600: #066e88;
+  --color-brand-700: #065a70;
+  --color-brand-800: #034a5c;
+  --color-brand-900: #003c4c;
+  --color-brand-950: #011e28;
+}
+
+/* Navy with coral */
+[data-palette='navy'] {
+  --tint-hue: 262;
+  --tint: 1;
+  --color-accent: #fb7185;
+  --color-brand-50: #f4f8fe;
+  --color-brand-100: #e6effe;
+  --color-brand-200: #cddfff;
+  --color-brand-300: #a7c6fe;
+  --color-brand-400: #7ea7f3;
+  --color-brand-500: #2c529a;
+  --color-brand-600: #1c3e81;
+  --color-brand-700: #102d67;
+  --color-brand-800: #09214f;
+  --color-brand-900: #051639;
+  --color-brand-950: #051029;
+}
+
+[data-palette='navy'].dark {
+  --color-brand-500: #4d75c1;
+  --color-brand-600: #3c61a7;
+  --color-brand-700: #2f4f8c;
+  --color-brand-800: #274172;
+}
+
+/* Blue grey with sky blue */
+[data-palette='steel'] {
+  --tint-hue: 245;
+  --tint: 0.7;
+  --color-accent: #7dd3fc;
+  --color-brand-50: #f4f8fc;
+  --color-brand-100: #e7f0f8;
+  --color-brand-200: #cfe1f1;
+  --color-brand-300: #accae4;
+  --color-brand-400: #86adce;
+  --color-brand-500: #4f7697;
+  --color-brand-600: #3d6180;
+  --color-brand-700: #2f4f6a;
+  --color-brand-800: #264055;
+  --color-brand-900: #1f3243;
+  --color-brand-950: #0f1c27;
+}
+
+/* Indigo with cyan */
+[data-palette='indigo'] {
+  --tint-hue: 277;
+  --tint: 1;
+  --color-accent: #22d3ee;
+  --color-brand-50: #f6f7fe;
+  --color-brand-100: #eaeefe;
+  --color-brand-200: #d5dcff;
+  --color-brand-300: #b7c1ff;
+  --color-brand-400: #929efe;
+  --color-brand-500: #5e5df5;
+  --color-brand-600: #4d49d7;
+  --color-brand-700: #3e39b5;
+  --color-brand-800: #333093;
+  --color-brand-900: #292874;
+  --color-brand-950: #131045;
+}
+
+/* Purple with gold */
+[data-palette='violet'] {
+  --tint-hue: 296;
+  --tint: 0.9;
+  --color-accent: #fbbf24;
+  --color-brand-50: #f8f6fe;
+  --color-brand-100: #f0ebff;
+  --color-brand-200: #e1d7ff;
+  --color-brand-300: #cbb9fe;
+  --color-brand-400: #b190ff;
+  --color-brand-500: #8449e4;
+  --color-brand-600: #7035c6;
+  --color-brand-700: #5c27a7;
+  --color-brand-800: #4a2287;
+  --color-brand-900: #3b1d6a;
+  --color-brand-950: #200b40;
+}
+
+/* Magenta with sky blue */
+[data-palette='plum'] {
+  --tint-hue: 326;
+  --tint: 0.55;
+  --color-accent: #38bdf8;
+  --color-brand-50: #fff3fe;
+  --color-brand-100: #fee5fe;
+  --color-brand-200: #fccbfd;
+  --color-brand-300: #f5a4f7;
+  --color-brand-400: #e377e7;
+  --color-brand-500: #a939ae;
+  --color-brand-600: #902595;
+  --color-brand-700: #77187c;
+  --color-brand-800: #601664;
+  --color-brand-900: #4c144e;
+  --color-brand-950: #2d062f;
+}
+
+/* Wine red with peach */
+[data-palette='burgundy'] {
+  --tint-hue: 14;
+  --tint: 0.45;
+  --color-accent: #fdba74;
+  --color-brand-50: #fff5f5;
+  --color-brand-100: #ffe8e9;
+  --color-brand-200: #ffd1d3;
+  --color-brand-300: #feacb2;
+  --color-brand-400: #ed838f;
+  --color-brand-500: #942e40;
+  --color-brand-600: #7b1b2f;
+  --color-brand-700: #620c21;
+  --color-brand-800: #4b0717;
+  --color-brand-900: #36040f;
+  --color-brand-950: #28060c;
+}
+
+[data-palette='burgundy'].dark {
+  --color-brand-500: #af4756;
+  --color-brand-600: #953444;
+  --color-brand-700: #7b2735;
+  --color-brand-800: #63202b;
+}
+
+/* Gold with orange */
+[data-palette='amber'] {
+  --tint-hue: 75;
+  --tint: 0.45;
+  --color-accent: #fb923c;
+  --color-brand-50: #fcf6ef;
+  --color-brand-100: #f9ecdc;
+  --color-brand-200: #f4dab7;
+  --color-brand-300: #e8be83;
+  --color-brand-400: #d49c48;
+  --color-brand-500: #a87102;
+  --color-brand-600: #8d5e05;
+  --color-brand-700: #754d00;
+  --color-brand-800: #624001;
+  --color-brand-900: #503402;
+  --color-brand-950: #271700;
+}
+
+/* Brown with cream */
+[data-palette='coffee'] {
+  --tint-hue: 55;
+  --tint: 0.5;
+  --color-accent: #fde68a;
+  --color-brand-50: #fcf6f3;
+  --color-brand-100: #f8ece5;
+  --color-brand-200: #f2d8cb;
+  --color-brand-300: #e5bca6;
+  --color-brand-400: #cf9a7d;
+  --color-brand-500: #875539;
+  --color-brand-600: #704328;
+  --color-brand-700: #5a331b;
+  --color-brand-800: #472714;
+  --color-brand-900: #351d0f;
+  --color-brand-950: #27160c;
+}
+
+[data-palette='coffee'].dark {
+  --color-brand-500: #9a674a;
+  --color-brand-600: #835338;
+  --color-brand-700: #6c432b;
+  --color-brand-800: #583724;
+}
+
+/* Olive with lime */
+[data-palette='olive'] {
+  --tint-hue: 118;
+  --tint: 0.45;
+  --color-accent: #bef264;
+  --color-brand-50: #f7f8f1;
+  --color-brand-100: #edf1e1;
+  --color-brand-200: #dbe2c3;
+  --color-brand-300: #c1cd98;
+  --color-brand-400: #a2b06a;
+  --color-brand-500: #6c792f;
+  --color-brand-600: #59641d;
+  --color-brand-700: #485212;
+  --color-brand-800: #3a4210;
+  --color-brand-900: #2e340f;
+  --color-brand-950: #191d04;
+}

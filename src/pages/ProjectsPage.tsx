@@ -47,7 +47,7 @@ const STATUS_ACCENT: Record<ProjectStatus, string> = {
   PLANNED: 'bg-slate-400',
   ACTIVE: 'bg-emerald-500',
   ON_HOLD: 'bg-amber-500',
-  COMPLETED: 'bg-brand-600',
+  COMPLETED: 'bg-blue-600',
 };
 
 export function ProjectsPage() {
