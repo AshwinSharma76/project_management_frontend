@@ -30,6 +30,7 @@ import { SCENES } from '@/utils/season';
 import { env } from '@/config/env';
 import { cn } from '@/utils/cn';
 import { Avatar, BrandMark, PageSkeleton, Select } from '@/components/ui';
+import { BackToTop } from '@/components/common/BackToTop';
 import { ChristmasDecor } from '@/components/common/ChristmasDecor';
 import { LoadingBar } from '@/components/common/LoadingBar';
 import { NotificationBell } from '@/components/common/NotificationBell';
@@ -496,6 +497,9 @@ export function AppLayout() {
             </Suspense>
           </motion.div>
         </main>
+
+        <BackToTop />
+
       </div>
     </div>
   );

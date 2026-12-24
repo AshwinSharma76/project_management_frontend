@@ -93,7 +93,7 @@ export function App() {
             <BrowserRouter>
               <Suspense fallback={<PageSkeleton />}>
                 <Routes>
-                  {/* Public */}
+                    {/* Public */}
                   <Route path="/login" element={<LoginPage />} />
                   <Route
                     path="/forgot-password"
