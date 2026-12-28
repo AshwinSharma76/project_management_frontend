@@ -38,6 +38,7 @@ export function BreaksEditor({
           <div key={i} className="flex items-center gap-2">
             <Input
               type="time"
+              className="min-w-0"
               aria-label={`Break ${i + 1} start`}
               value={row.start}
               onChange={(e) => update(i, { start: e.target.value })}
@@ -46,6 +47,7 @@ export function BreaksEditor({
             <span className="text-xs text-slate-400">to</span>
             <Input
               type="time"
+              className="min-w-0"
               aria-label={`Break ${i + 1} end`}
               value={row.end}
               onChange={(e) => update(i, { end: e.target.value })}
@@ -54,6 +56,7 @@ export function BreaksEditor({
             <Button
               variant="ghost"
               size="xs"
+              className="shrink-0"
               aria-label={`Remove break ${i + 1}`}
               icon={<Trash2 className="h-3.5 w-3.5" />}
               onClick={() => onChange(rows.filter((_, x) => x !== i))}

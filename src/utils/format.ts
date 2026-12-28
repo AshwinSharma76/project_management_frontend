@@ -60,7 +60,8 @@ export function formatMinutes(minutes: number | null | undefined): string {
 
 export function formatShiftTime(time: string | null | undefined): string {
   if (!time) return '—';
-  return time.slice(0, 5);
+  // The hour can come with one digit: "4:00:00"
+  return time.padStart(8, '0').slice(0, 5);
 }
 
 export function getInitials(name: string | null | undefined): string {

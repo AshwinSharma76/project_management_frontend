@@ -1,4 +1,8 @@
-import { apiRequest, apiRequestWithMessage } from '@/services/api-client';
+import {
+  apiDownload,
+  apiRequest,
+  apiRequestWithMessage,
+} from '@/services/api-client';
 import { buildQueryString } from '@/utils/format';
 import type {
   ActivityItem,
@@ -9,9 +13,13 @@ import type {
   AttendanceBreak,
   AttendanceCalendar,
   AttendanceCorrection,
+  AttendanceDayEntry,
+  AttendanceDayPayload,
+  AttendanceDayQuery,
   AttendanceMyMonth,
   AttendanceQuery,
   AttendanceRecord,
+  AttendanceUploadResult,
   AuthTokens,
   CommentItem,
   CommentPayload,
@@ -75,7 +83,6 @@ import type {
   UserHandover,
   UserItem,
   UserQuery,
-  WorkMode,
 } from '@/types/api';
 
 // ---------- Auth ----------
@@ -83,9 +90,15 @@ export const authApi = {
   login: (payload: LoginPayload) =>
     apiRequest<AuthTokens>('/auth/login', { method: 'POST', body: payload }),
   logout: (refreshToken: string) =>
-    apiRequest<null>('/auth/logout', { method: 'POST', body: { refreshToken } }),
+    apiRequest<null>('/auth/logout', {
+      method: 'POST',
+      body: { refreshToken },
+    }),
   forgotPassword: (payload: ForgotPasswordPayload) =>
-    apiRequest<null>('/auth/forgot-password', { method: 'POST', body: payload }),
+    apiRequest<null>('/auth/forgot-password', {
+      method: 'POST',
+      body: payload,
+    }),
   resetPassword: (payload: ResetPasswordPayload) =>
     apiRequest<null>('/auth/reset-password', { method: 'POST', body: payload }),
   me: () => apiRequest<CurrentUser>('/auth/me'),
@@ -104,7 +117,9 @@ export const dashboardApi = {
 // ---------- Users ----------
 export const usersApi = {
   list: (query: UserQuery = {}) =>
-    apiRequest<PageResponse<UserItem>>(`/users${buildQueryString({ ...query })}`),
+    apiRequest<PageResponse<UserItem>>(
+      `/users${buildQueryString({ ...query })}`,
+    ),
   get: (id: number) => apiRequest<UserItem>(`/users/${id}`),
   create: (payload: CreateUserPayload) =>
     apiRequest<UserItem>('/users', { method: 'POST', body: payload }),
@@ -157,8 +172,7 @@ export const usersApi = {
       method: 'PATCH',
       body: { currentPassword, newPassword, ...(otp ? { otp } : {}) },
     }),
-  getAccess: (id: number) =>
-    apiRequest<UserAccess>(`/users/${id}/permissions`),
+  getAccess: (id: number) => apiRequest<UserAccess>(`/users/${id}/permissions`),
   saveAccess: (id: number, payload: UserAccessPayload) =>
     apiRequest<UserAccess>(`/users/${id}/permissions`, {
       method: 'PUT',
@@ -169,7 +183,9 @@ export const usersApi = {
 // ---------- Roles & Permissions ----------
 export const rolesApi = {
   list: (query: RoleQuery = {}) =>
-    apiRequest<PageResponse<RoleItem>>(`/roles${buildQueryString({ ...query })}`),
+    apiRequest<PageResponse<RoleItem>>(
+      `/roles${buildQueryString({ ...query })}`,
+    ),
   get: (id: number) => apiRequest<RoleItem>(`/roles/${id}`),
   create: (payload: RolePayload) =>
     apiRequest<RoleItem>('/roles', { method: 'POST', body: payload }),
@@ -208,11 +224,15 @@ export const projectsApi = {
       `/projects${buildQueryString({ ...query })}`,
     ),
   get: (id: number) => apiRequest<ProjectItem>(`/projects/${id}`),
-  summary: (id: number) => apiRequest<ProjectSummary>(`/projects/${id}/summary`),
+  summary: (id: number) =>
+    apiRequest<ProjectSummary>(`/projects/${id}/summary`),
   create: (payload: ProjectPayload) =>
     apiRequest<ProjectItem>('/projects', { method: 'POST', body: payload }),
   update: (id: number, payload: ProjectPayload) =>
-    apiRequest<ProjectItem>(`/projects/${id}`, { method: 'PUT', body: payload }),
+    apiRequest<ProjectItem>(`/projects/${id}`, {
+      method: 'PUT',
+      body: payload,
+    }),
   copy: (id: number, payload: CopyProjectPayload) =>
     apiRequest<CopyProjectResult>(`/projects/${id}/copy`, {
       method: 'POST',
@@ -312,7 +332,10 @@ export const commentsApi = {
       method: 'POST',
       body: payload,
     }),
-  update: (id: number, payload: { text: string; mentionedUserIds?: number[] }) =>
+  update: (
+    id: number,
+    payload: { text: string; mentionedUserIds?: number[] },
+  ) =>
     apiRequest<CommentItem>(`/comments/${id}`, {
       method: 'PUT',
       body: payload,
@@ -335,23 +358,19 @@ export const notificationsApi = {
     apiRequest<null>('/notifications/read-all', { method: 'PATCH' }),
   getPreferences: () =>
     apiRequest<NotificationPreferencesData>('/notifications/preferences'),
-  updatePreferences: (preferences: NotificationPreference[]) =>
+  /** Only what is sent changes. */
+  updatePreferences: (payload: {
+    preferences?: NotificationPreference[];
+    taskReminderDays?: number;
+  }) =>
     apiRequest<NotificationPreferencesData>('/notifications/preferences', {
       method: 'PUT',
-      body: { preferences },
+      body: payload,
     }),
 };
 
 // ---------- Attendance, Corrections & Shifts ----------
 export const attendanceApi = {
-  today: () => apiRequest<AttendanceRecord | null>('/attendance/today'),
-  checkIn: (workMode: WorkMode = 'OFFICE') =>
-    apiRequest<AttendanceRecord>('/attendance/check-in', {
-      method: 'POST',
-      body: { workMode },
-    }),
-  checkOut: () =>
-    apiRequest<AttendanceRecord>('/attendance/check-out', { method: 'POST' }),
   myMonth: (month?: string) =>
     apiRequest<AttendanceMyMonth>(
       `/attendance/my${buildQueryString({ month })}`,
@@ -364,6 +383,29 @@ export const attendanceApi = {
     apiRequest<PageResponse<AttendanceRecord>>(
       `/attendance${buildQueryString({ ...query })}`,
     ),
+  /** Every user on one day, also those without an entry. */
+  day: (query: AttendanceDayQuery = {}) =>
+    apiRequest<PageResponse<AttendanceDayEntry>>(
+      `/attendance/day${buildQueryString({ ...query })}`,
+    ),
+  /** The Excel sheet of one month, filled with what is recorded so far. */
+  downloadSheet: (month: string, departmentId?: number) =>
+    apiDownload(
+      `/attendance/template${buildQueryString({ month, departmentId })}`,
+    ),
+  uploadSheet: (file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return apiRequest<AttendanceUploadResult>('/attendance/upload', {
+      method: 'POST',
+      body,
+    });
+  },
+  setDay: (payload: AttendanceDayPayload) =>
+    apiRequest<AttendanceRecord | null>('/attendance/days', {
+      method: 'PUT',
+      body: payload,
+    }),
   correct: (
     id: number,
     payload: {
@@ -407,7 +449,9 @@ export const attendanceApi = {
 
 export const shiftsApi = {
   list: (query: ShiftQuery = {}) =>
-    apiRequest<PageResponse<ShiftItem>>(`/shifts${buildQueryString({ ...query })}`),
+    apiRequest<PageResponse<ShiftItem>>(
+      `/shifts${buildQueryString({ ...query })}`,
+    ),
   create: (payload: ShiftPayload) =>
     apiRequest<ShiftItem>('/shifts', { method: 'POST', body: payload }),
   update: (id: number, payload: ShiftPayload) =>
@@ -451,7 +495,10 @@ export const leaveApi = {
       `/leave-types${buildQueryString({ ...query })}`,
     ),
   createType: (payload: LeaveTypePayload) =>
-    apiRequest<LeaveTypeItem>('/leave-types', { method: 'POST', body: payload }),
+    apiRequest<LeaveTypeItem>('/leave-types', {
+      method: 'POST',
+      body: payload,
+    }),
   updateType: (id: number, payload: LeaveTypePayload) =>
     apiRequest<LeaveTypeItem>(`/leave-types/${id}`, {
       method: 'PUT',

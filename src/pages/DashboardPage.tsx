@@ -1,20 +1,13 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowRight,
-  Building2,
   CheckCircle2,
   Clock,
-  Coffee,
   FolderKanban,
-  Home,
   ListTodo,
-  LogIn,
-  LogOut,
-  Timer,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,28 +18,28 @@ import { PERMISSIONS } from '@/utils/permissions';
 import {
   formatDate,
   formatMinutes,
-  formatTimeOnly,
+  getCurrentMonth,
   humanizeEnum,
   isOverdueDate,
 } from '@/utils/format';
-import { getAttendanceState, getBreakSeconds } from '@/utils/attendance';
 import { FestivalBanner } from '@/components/common/FestivalBanner';
+import {
+  PendingApprovalsCard,
+  TeamTodayCard,
+} from '@/features/dashboard/TeamTodayCards';
 import { festivalGreeting } from '@/utils/season';
 import { useSeason } from '@/hooks/useSeason';
-import { useLiveElapsed } from '@/hooks/useLiveElapsed';
 import { cn } from '@/utils/cn';
 import {
   AnimatedNumber,
-  Button,
   Card,
   EmptyState,
   ErrorState,
   ProgressRing,
-  RollingTime,
   Skeleton,
   StatusPill,
 } from '@/components/ui';
-import type { TaskStatus, WorkMode } from '@/types/api';
+import type { TaskStatus } from '@/types/api';
 
 const STATUS_COLORS: Record<string, string> = {
   PLANNED: '#64748b',
@@ -71,42 +64,22 @@ export function DashboardPage() {
   const { scene } = useSeason();
   const festival = festivalGreeting(scene, new Date());
   const queryClient = useQueryClient();
-  const [workMode, setWorkMode] = useState<WorkMode>('OFFICE');
 
   const dashboardQuery = useQuery({
     queryKey: ['dashboard'],
     queryFn: dashboardApi.get,
   });
 
-  const todayQuery = useQuery({
-    queryKey: ['attendance', 'today'],
-    queryFn: attendanceApi.today,
+  const month = getCurrentMonth();
+  const attendanceQuery = useQuery({
+    queryKey: ['attendance', 'my', month],
+    queryFn: () => attendanceApi.myMonth(month),
   });
 
   const myTasksQuery = useQuery({
     queryKey: ['tasks', 'my', { page: 0, size: 6 }],
     queryFn: () => tasksApi.listMy({ page: 0, size: 6 }),
     enabled: can(PERMISSIONS.TASK_VIEW),
-  });
-
-  const checkInMut = useMutation({
-    mutationFn: (mode: WorkMode) => attendanceApi.checkIn(mode),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['attendance'] });
-      toast.success(
-        today ? 'Welcome back!' : 'Checked in! Have a productive day.',
-      );
-    },
-    onError: (err) => toast.error(getErrorMessage(err)),
-  });
-
-  const checkOutMut = useMutation({
-    mutationFn: attendanceApi.checkOut,
-    onSuccess: (rec) => {
-      void queryClient.invalidateQueries({ queryKey: ['attendance'] });
-      toast.success(`Checked out! Worked ${formatMinutes(rec.workedMinutes)}.`);
-    },
-    onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   const statusMut = useMutation({
@@ -121,18 +94,7 @@ export function DashboardPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const today = todayQuery.data;
-  const state = getAttendanceState(today);
-  const isCheckedIn = state === 'working';
-  const isAway = state === 'away';
-  const isFinished = state === 'finished';
-  const liveClock = useLiveElapsed(
-    today?.checkInAt,
-    isCheckedIn,
-    getBreakSeconds(today),
-  );
-  const awayClock = useLiveElapsed(today?.checkOutAt, isAway);
-
+  const attendance = attendanceQuery.data;
   const dash = dashboardQuery.data;
 
   const myTasks = dash?.myTasks;
@@ -141,7 +103,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Greeting + Live Attendance Widget */}
+      {/* Greeting + this month's attendance */}
       <div className="grid gap-4 lg:grid-cols-3">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -228,114 +190,50 @@ export function DashboardPage() {
           </div>
         </motion.div>
 
-        <Card className="flex flex-col justify-between p-5">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-              <Clock className="h-4 w-4 text-brand-500" />
-              Today&apos;s Attendance
-            </span>
-            {today && <StatusPill status={today.workMode} />}
-          </div>
+        <Card className="flex flex-col justify-between gap-4 p-5">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <Clock className="h-4 w-4 text-brand-500" />
+            My attendance this month
+          </span>
 
-          {todayQuery.isLoading ? (
-            <Skeleton className="my-4 h-12" />
-          ) : isCheckedIn ? (
-            <div className="my-3">
-              <div className="flex items-center gap-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                <Timer className="h-5 w-5 text-emerald-500" />
-                <RollingTime value={liveClock} />
-              </div>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Checked in at {formatTimeOnly(today?.checkInAt)}
-                {today && today.lateMinutes > 0
-                  ? ` • ${today.lateMinutes}m late`
-                  : ''}
-                {today?.breakMinutes
-                  ? ` • ${formatMinutes(today.breakMinutes)} break`
-                  : ''}
-              </p>
-            </div>
-          ) : isAway ? (
-            <div className="my-3">
-              <div className="flex items-center gap-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                <Coffee className="h-5 w-5 text-amber-500" />
-                <RollingTime value={awayClock} />
-              </div>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Since check-out at {formatTimeOnly(today?.checkOutAt)} •{' '}
-                {formatMinutes(today?.workedMinutes)} worked
-              </p>
-            </div>
-          ) : isFinished ? (
-            <div className="my-3">
-              <div className="flex items-center gap-2 text-lg font-bold text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="h-5 w-5" />
-                Day completed
-              </div>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {formatTimeOnly(today?.checkInAt)} –{' '}
-                {formatTimeOnly(today?.checkOutAt)} •{' '}
-                {formatMinutes(today?.workedMinutes)}
-              </p>
-            </div>
+          {attendanceQuery.isLoading ? (
+            <Skeleton className="h-20" />
+          ) : attendance ? (
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+              {[
+                { label: 'Days present', val: attendance.daysPresent },
+                attendance.halfDays === undefined
+                  ? { label: 'From home', val: attendance.daysFromHome }
+                  : { label: 'Half days', val: attendance.halfDays },
+                { label: 'Days late', val: attendance.daysLate },
+                {
+                  label: 'Worked',
+                  val: formatMinutes(attendance.workedMinutes),
+                },
+              ].map((stat) => (
+                <div key={stat.label} className="flex flex-col-reverse">
+                  <dt className="text-xs text-slate-500 dark:text-slate-400">
+                    {stat.label}
+                  </dt>
+                  <dd className="text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+                    {stat.val}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           ) : (
-            <div className="my-3 space-y-2">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Choose mode and start your working day.
-              </p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {(['OFFICE', 'HOME'] as WorkMode[]).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setWorkMode(mode)}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                      workMode === mode
-                        ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    {mode === 'OFFICE' ? (
-                      <Building2 className="h-3.5 w-3.5" />
-                    ) : (
-                      <Home className="h-3.5 w-3.5" />
-                    )}
-                    {mode === 'OFFICE' ? 'Office' : 'WFH'}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Attendance could not be loaded.
+            </p>
           )}
 
-          {isCheckedIn ? (
-            <Button
-              variant="danger"
-              size="sm"
-              className="w-full"
-              loading={checkOutMut.isPending}
-              icon={<LogOut className="h-4 w-4" />}
-              onClick={() => checkOutMut.mutate()}
-            >
-              Check out
-            </Button>
-          ) : isFinished ? (
-            <Link to="/attendance">
-              <Button variant="secondary" size="sm" className="w-full">
-                View Attendance Log
-              </Button>
-            </Link>
-          ) : (
-            <Button
-              variant="success"
-              size="sm"
-              className="pulse-ring w-full"
-              loading={checkInMut.isPending}
-              icon={<LogIn className="h-4 w-4" />}
-              onClick={() => checkInMut.mutate(today?.workMode ?? workMode)}
-            >
-              {isAway ? 'Check in again' : 'Check in'}
-            </Button>
-          )}
+          <Link
+            to="/attendance"
+            className="group inline-flex items-center gap-1.5 self-start text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
+          >
+            View attendance
+            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+          </Link>
         </Card>
       </div>
 
@@ -397,6 +295,26 @@ export function DashboardPage() {
               value={dash.myTasks.open}
               meta={`${dash.myTasks.byStatus.DONE ?? 0} completed`}
               to="/tasks/my"
+            />
+          )}
+        </div>
+      )}
+
+      {/* Team attendance and open decisions, for users who have a team */}
+      {(dash?.attendanceToday || dash?.pendingApprovals) && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {dash.attendanceToday && (
+            <TeamTodayCard
+              data={dash.attendanceToday}
+              className={
+                dash.pendingApprovals ? 'lg:col-span-2' : 'lg:col-span-3'
+              }
+            />
+          )}
+          {dash.pendingApprovals && (
+            <PendingApprovalsCard
+              data={dash.pendingApprovals}
+              className={dash.attendanceToday ? undefined : 'lg:col-span-3'}
             />
           )}
         </div>

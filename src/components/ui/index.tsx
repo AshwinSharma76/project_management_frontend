@@ -137,35 +137,6 @@ export function AnimatedNumber({ value }: { value: number }) {
   return <motion.span>{text}</motion.span>;
 }
 
-// ---------- RollingTime ----------
-/** A running clock ("00:12:07") whose digits roll when they change. */
-export function RollingTime({ value }: { value: string }) {
-  return (
-    <span className="inline-flex tabular-nums">
-      <span className="sr-only">{value}</span>
-      {[...value].map((char, i) => (
-        <span
-          key={i}
-          aria-hidden="true"
-          className="relative inline-flex overflow-hidden"
-        >
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span
-              key={char}
-              initial={{ y: '80%', opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: '-80%', opacity: 0 }}
-              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            >
-              {char}
-            </motion.span>
-          </AnimatePresence>
-        </span>
-      ))}
-    </span>
-  );
-}
-
 // ---------- ProgressRing ----------
 export function ProgressRing({
   value,

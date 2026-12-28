@@ -151,7 +151,7 @@ export function LoginPage() {
             {[
               'Role & permission-based access control',
               'Live Server-Sent Events (SSE) sync with zero reloads',
-              'Attendance check-in/out, shifts & leave balance previews',
+              'Monthly attendance, shifts & leave balance previews',
             ].map((feature) => (
               <div key={feature} className="flex items-center gap-2.5">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />

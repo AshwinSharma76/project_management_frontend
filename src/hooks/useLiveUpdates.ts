@@ -123,19 +123,23 @@ function invalidateForResource(
       void queryClient.invalidateQueries({ queryKey: ['leave-balances'] });
       break;
     case 'HOLIDAY':
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       void queryClient.invalidateQueries({ queryKey: ['holidays'] });
       void queryClient.invalidateQueries({ queryKey: ['leaves'] });
       void queryClient.invalidateQueries({ queryKey: ['attendance'] });
       break;
     case 'LEAVE':
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       void queryClient.invalidateQueries({ queryKey: ['leaves'] });
       void queryClient.invalidateQueries({ queryKey: ['leave-balances'] });
       void queryClient.invalidateQueries({ queryKey: ['attendance'] });
       break;
     case 'ATTENDANCE':
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       void queryClient.invalidateQueries({ queryKey: ['attendance'] });
       break;
     case 'ATTENDANCE_CORRECTION':
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       void queryClient.invalidateQueries({ queryKey: ['corrections'] });
       void queryClient.invalidateQueries({ queryKey: ['attendance'] });
       break;
@@ -161,7 +165,10 @@ export function useLiveUpdates(): LiveConnectionState {
 
     const flush = () => {
       flushTimer.current = null;
-      const batch = pendingEvents.current.splice(0, pendingEvents.current.length);
+      const batch = pendingEvents.current.splice(
+        0,
+        pendingEvents.current.length,
+      );
       if (batch.length === 0) return;
 
       const sawReady = batch.some((ev) => ev.type === 'ready');

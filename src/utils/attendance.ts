@@ -3,36 +3,23 @@ import {
   shiftTimeToUtcIso,
   utcIsoToLocalTimeInput,
 } from '@/utils/format';
-import type { AttendanceBreak, AttendanceRecord } from '@/types/api';
+import type { AttendanceBreak, AttendanceDayStatus } from '@/types/api';
 
 export const MAX_BREAKS = 20;
+
+export const DAY_STATUSES: AttendanceDayStatus[] = [
+  'PRESENT',
+  'HALF_DAY',
+  'ABSENT',
+  'LEAVE',
+  'HOLIDAY',
+];
 
 /** One break in a form. `original` keeps the seconds of an unedited break. */
 export interface BreakRow {
   start: string;
   end: string;
   original?: AttendanceBreak;
-}
-
-/**
- * Which attendance step comes next. Servers without break support do not send
- * `breaks`; there a check-out ends the day and a second check-in is refused.
- */
-export function getAttendanceState(
-  today: AttendanceRecord | null | undefined,
-): 'idle' | 'working' | 'away' | 'finished' {
-  if (!today) return 'idle';
-  if (!today.checkOutAt) return 'working';
-  return today.breaks ? 'away' : 'finished';
-}
-
-export function getBreakSeconds(record: AttendanceRecord | null | undefined) {
-  return Math.floor(
-    (record?.breaks ?? []).reduce(
-      (sum, b) => sum + (Date.parse(b.endAt) - Date.parse(b.startAt)),
-      0,
-    ) / 1000,
-  );
 }
 
 export function formatBreaks(

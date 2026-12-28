@@ -296,21 +296,6 @@
   transition: transform 0.6s ease;
 }
 
-/* Calls attention to the next step, e.g. "Check in" */
-.pulse-ring {
-  animation: pulse-ring 2.2s ease-out infinite;
-}
-
-@keyframes pulse-ring {
-  from {
-    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.45);
-  }
-  70%,
-  to {
-    box-shadow: 0 0 0 10px rgb(16 185 129 / 0);
-  }
-}
-
 .skeleton {
   background: linear-gradient(
       90deg,

@@ -69,7 +69,9 @@ async function rawSend(
   const token = getAccessToken();
   const headers: Record<string, string> = {};
 
-  if (body !== undefined) {
+  // For a file upload the browser sets the Content-Type itself.
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) {
     headers['Content-Type'] = 'application/json';
   }
 
@@ -88,7 +90,7 @@ async function rawSend(
   return fetch(`${env.apiBaseUrl}${path}`, {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: isForm ? body : body !== undefined ? JSON.stringify(body) : undefined,
     signal: combinedSignal,
   });
 }
@@ -138,7 +140,8 @@ export async function refreshSessionOnce(): Promise<void> {
   try {
     await refreshingPromise;
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) {
+    // 429 and 503 only mean "try later", so the tokens stay
+    if (err instanceof ApiError && [400, 401, 403].includes(err.status)) {
       clearTokens();
       notifySessionExpired();
     }
@@ -164,6 +167,21 @@ export async function apiRequestWithMessage<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<{ data: T; message: string }> {
+  return parseResponse<T>(await sendWithRefresh(path, options));
+}
+
+/** For calls that answer with a file. Their errors are still JSON. */
+export async function apiDownload(path: string): Promise<Blob> {
+  const res = await sendWithRefresh(path);
+  if (res.ok) return res.blob();
+  await parseResponse(res);
+  throw new ApiError({ message: 'Download failed.', status: res.status });
+}
+
+async function sendWithRefresh(
+  path: string,
+  options: RequestOptions = {},
+): Promise<Response> {
   const { method = 'GET', body, signal } = options;
 
   let res: Response;
@@ -187,19 +205,18 @@ export async function apiRequestWithMessage<T>(
   }
 
   // On 401 (except auth endpoints), refresh ONCE and repeat. Never refresh on 403.
-  if (
-    res.status === 401 &&
-    !isNoRefreshPath(path) &&
-    getRefreshToken()
-  ) {
+  if (res.status === 401 && !isNoRefreshPath(path) && getRefreshToken()) {
     await refreshSessionOnce();
     res = await rawSend(path, method, body, signal);
   }
 
-  return parseResponse<T>(res);
+  return res;
 }
 
-export function getErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
+export function getErrorMessage(
+  error: unknown,
+  fallback = 'Something went wrong',
+): string {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;
   return fallback;

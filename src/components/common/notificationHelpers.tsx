@@ -1,5 +1,19 @@
-import { CalendarClock, Clock, MessageSquare, Sparkles } from 'lucide-react';
+import {
+  AlertCircle,
+  CalendarClock,
+  Clock,
+  MessageSquare,
+  Sparkles,
+} from 'lucide-react';
+import { formatDate } from '@/utils/format';
 import type { NotificationItem } from '@/types/api';
+
+function taskWithDueDate({ task }: NotificationItem): string {
+  if (!task) return 'View task';
+  return task.dueDate
+    ? `${task.title} • Was due ${formatDate(task.dueDate)}`
+    : task.title;
+}
 
 export function describeNotification(n: NotificationItem): {
   title: string;
@@ -23,6 +37,24 @@ export function describeNotification(n: NotificationItem): {
         href: n.project
           ? `/projects/${n.project.id}?taskId=${n.task?.id}`
           : '/tasks/my',
+      };
+    case 'TASK_OVERDUE':
+      return {
+        title: 'Your task is overdue',
+        subtitle: taskWithDueDate(n),
+        href: n.project
+          ? `/projects/${n.project.id}?taskId=${n.task?.id}`
+          : '/tasks/my',
+      };
+    case 'TEAM_TASK_OVERDUE':
+      return {
+        title: n.task?.assignee
+          ? `${n.task.assignee.fullName}'s task is overdue`
+          : 'A task in your team is overdue',
+        subtitle: taskWithDueDate(n),
+        href: n.project
+          ? `/projects/${n.project.id}?taskId=${n.task?.id}`
+          : '/notifications',
       };
     case 'COMMENT_MENTION':
       return {
@@ -83,19 +115,25 @@ export function describeNotification(n: NotificationItem): {
     case 'CORRECTION_REQUESTED':
       return {
         title: `${actorName} requested attendance correction`,
-        subtitle: n.correction ? `Date: ${n.correction.date}` : 'Review request',
+        subtitle: n.correction
+          ? `Date: ${n.correction.date}`
+          : 'Review request',
         href: '/attendance?tab=approvals',
       };
     case 'CORRECTION_APPROVED':
       return {
         title: 'Attendance correction approved',
-        subtitle: n.correction ? `Date: ${n.correction.date}` : 'View attendance',
+        subtitle: n.correction
+          ? `Date: ${n.correction.date}`
+          : 'View attendance',
         href: '/attendance?tab=corrections',
       };
     case 'CORRECTION_REJECTED':
       return {
         title: 'Attendance correction rejected',
-        subtitle: n.correction ? `Date: ${n.correction.date}` : 'View attendance',
+        subtitle: n.correction
+          ? `Date: ${n.correction.date}`
+          : 'View attendance',
         href: '/attendance?tab=corrections',
       };
     default:
@@ -108,6 +146,8 @@ export function describeNotification(n: NotificationItem): {
 }
 
 export function getNotificationIcon(type: NotificationItem['type']) {
+  if (type.endsWith('TASK_OVERDUE'))
+    return <AlertCircle className="h-4 w-4 text-rose-500" />;
   if (type.startsWith('COMMENT'))
     return <MessageSquare className="h-4 w-4 text-sky-500" />;
   if (type.startsWith('LEAVE'))

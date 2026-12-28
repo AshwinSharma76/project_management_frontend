@@ -385,6 +385,25 @@ export interface DashboardData {
   } | null;
   tasks: TaskCounts | null;
   myTasks: TaskCounts | null;
+  // null = not for this user, missing = server does not send it yet
+  attendanceToday?: AttendanceToday | null;
+  pendingApprovals?: PendingApprovals | null;
+}
+
+export interface AttendanceToday {
+  date: string;
+  holiday: string | null;
+  total: number;
+  notRecorded: number; // nothing entered yet, these users are not absent
+  fromHome: number;
+  late: number;
+  byStatus: Record<Exclude<CalendarDayStatus, null>, number>;
+}
+
+export interface PendingApprovals {
+  total: number;
+  leave: number | null;
+  corrections: number | null;
 }
 
 export interface WorkloadItem {
@@ -429,6 +448,8 @@ export interface ActivityQuery extends ListQuery {
 export type NotificationType =
   | 'TASK_ASSIGNED'
   | 'TASK_DUE_SOON'
+  | 'TASK_OVERDUE'
+  | 'TEAM_TASK_OVERDUE'
   | 'COMMENT_MENTION'
   | 'COMMENT_REPLY'
   | 'COMMENT_ADDED'
@@ -444,7 +465,12 @@ export interface NotificationItem {
   id: number;
   type: NotificationType;
   actor: UserRef | null;
-  task: { id: number; title: string; dueDate: string | null } | null;
+  task: {
+    id: number;
+    title: string;
+    dueDate: string | null;
+    assignee?: UserRef | null;
+  } | null;
   project: IdNameRef | null;
   commentId: number | null;
   leave: {
@@ -476,24 +502,18 @@ export interface NotificationPreference {
 
 export interface NotificationPreferencesData {
   emailAvailable: boolean;
+  taskReminderDays?: number; // 0-30 days before the due date, 0 = on the day
   preferences: NotificationPreference[];
 }
 
 // ---------- Attendance, Corrections & Shifts ----------
 export type WorkMode = 'OFFICE' | 'HOME';
 export type CorrectionStatus =
-  | 'PENDING'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'CANCELLED';
+  'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export type AttendanceDayStatus =
+  'PRESENT' | 'HALF_DAY' | 'ABSENT' | 'LEAVE' | 'HOLIDAY';
 export type CalendarDayStatus =
-  | 'PRESENT'
-  | 'HALF_DAY'
-  | 'LEAVE'
-  | 'HOLIDAY'
-  | 'WEEKEND'
-  | 'ABSENT'
-  | null;
+  'PRESENT' | 'HALF_DAY' | 'LEAVE' | 'HOLIDAY' | 'WEEKEND' | 'ABSENT' | null;
 
 export interface AttendanceShiftRef {
   name: string;
@@ -506,17 +526,18 @@ export interface AttendanceBreak {
   endAt: string;
 }
 
-// The break fields are missing on servers that do not support breaks yet.
+// Optional fields are missing on servers that do not support them yet.
 export interface AttendanceRecord {
   id: number;
   user: UserRef;
   date: string;
-  checkInAt: string;
+  status?: AttendanceDayStatus;
+  checkInAt: string | null;
   checkOutAt: string | null;
   workedMinutes: number | null;
   breakMinutes?: number;
   breaks?: AttendanceBreak[];
-  workMode: WorkMode;
+  workMode: WorkMode | null;
   shift: AttendanceShiftRef | null;
   lateMinutes: number;
   overtimeMinutes: number;
@@ -525,7 +546,8 @@ export interface AttendanceRecord {
 
 export interface AttendanceMyMonth {
   month: string;
-  daysPresent: number;
+  daysPresent: number; // half days included
+  halfDays?: number;
   daysFromHome: number;
   daysLate: number;
   workedMinutes: number;
@@ -537,6 +559,7 @@ export interface AttendanceMyMonth {
 export interface CalendarDay {
   date: string;
   status: CalendarDayStatus;
+  otherHalf?: 'LEAVE' | 'ABSENT' | null; // only on a HALF_DAY
   holiday: string | null;
   leave: Array<{
     id?: number;
@@ -564,7 +587,49 @@ export interface AttendanceQuery extends ListQuery {
   to?: string;
   userId?: number;
   workMode?: WorkMode;
+  status?: AttendanceDayStatus;
   late?: boolean;
+}
+
+/** One user on one day. `status` is null while nothing is recorded yet. */
+export interface AttendanceDayEntry {
+  user: UserRef;
+  status: CalendarDayStatus;
+  otherHalf: 'LEAVE' | 'ABSENT' | null;
+  leave: Array<{
+    id: number;
+    leaveType: string;
+    halfDay: HalfDayOption | null;
+  }>;
+  checkInAt: string | null;
+  checkOutAt: string | null;
+  workMode: WorkMode | null;
+  lateMinutes: number;
+}
+
+export interface AttendanceDayQuery extends ListQuery {
+  date?: string;
+  status?: Exclude<CalendarDayStatus, null>;
+  notRecorded?: boolean;
+  departmentId?: number;
+}
+
+/** Replaces the whole day. Without `status` the manual entry is taken back. */
+export interface AttendanceDayPayload {
+  userId: number;
+  date: string;
+  status?: AttendanceDayStatus;
+  workMode?: WorkMode;
+  checkInAt?: string;
+  checkOutAt?: string;
+  breaks?: AttendanceBreak[];
+}
+
+export interface AttendanceUploadResult {
+  month: string;
+  usersInSheet: number;
+  usersChanged: number;
+  daysChanged: number;
 }
 
 export interface AttendanceCorrection {
@@ -608,6 +673,7 @@ export interface ShiftItem {
   endsNextDay: boolean;
   graceMinutes: number;
   breakMinutes?: number;
+  halfDayBefore?: string | null;
   defaultShift: boolean;
   active: boolean;
   createdAt: string;
@@ -620,6 +686,7 @@ export interface ShiftPayload {
   endTime: string;
   graceMinutes: number;
   breakMinutes?: number;
+  halfDayBefore?: string;
 }
 
 export interface ShiftQuery extends ListQuery {

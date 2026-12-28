@@ -19,6 +19,7 @@ import {
   ErrorState,
   PageHeader,
   Pagination,
+  Select,
   Skeleton,
   Switch,
   Tabs,
@@ -27,7 +28,6 @@ import {
   describeNotification,
   getNotificationIcon,
 } from '@/components/common/notificationHelpers';
-import type { NotificationPreference } from '@/types/api';
 
 export function NotificationsPage() {
   const navigate = useNavigate();
@@ -70,8 +70,7 @@ export function NotificationsPage() {
   });
 
   const updatePrefMut = useMutation({
-    mutationFn: (next: NotificationPreference) =>
-      notificationsApi.updatePreferences([next]),
+    mutationFn: notificationsApi.updatePreferences,
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['notifications', 'preferences'],
@@ -80,6 +79,12 @@ export function NotificationsPage() {
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
+
+  // Shows the chosen value while it is being saved
+  const reminderDays =
+    (updatePrefMut.isPending
+      ? updatePrefMut.variables.taskReminderDays
+      : undefined) ?? prefsQuery.data?.taskReminderDays;
 
   return (
     <div className="space-y-5">
@@ -216,6 +221,40 @@ export function NotificationsPage() {
               Email delivery is currently not configured on the server.
             </div>
           )}
+          {reminderDays !== undefined && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-5 py-4 dark:border-slate-800">
+              <div>
+                <label
+                  htmlFor="task-reminder-days"
+                  className="text-sm font-semibold text-slate-900 dark:text-white"
+                >
+                  Task due reminder
+                </label>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  When to remind you about a task that is due soon.
+                </p>
+              </div>
+              <Select
+                id="task-reminder-days"
+                value={reminderDays}
+                disabled={updatePrefMut.isPending}
+                onChange={(e) =>
+                  updatePrefMut.mutate({
+                    taskReminderDays: Number(e.target.value),
+                  })
+                }
+                className="w-52"
+              >
+                {Array.from({ length: 31 }, (_, days) => (
+                  <option key={days} value={days}>
+                    {days === 0
+                      ? 'On the due date'
+                      : `${days} ${days === 1 ? 'day' : 'days'} before`}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 font-semibold text-slate-500">
@@ -235,7 +274,9 @@ export function NotificationsPage() {
                       <Switch
                         checked={pref.inApp}
                         onChange={(inApp) =>
-                          updatePrefMut.mutate({ ...pref, inApp })
+                          updatePrefMut.mutate({
+                            preferences: [{ ...pref, inApp }],
+                          })
                         }
                       />
                     </td>
@@ -244,7 +285,9 @@ export function NotificationsPage() {
                         checked={pref.email}
                         disabled={!prefsQuery.data?.emailAvailable}
                         onChange={(email) =>
-                          updatePrefMut.mutate({ ...pref, email })
+                          updatePrefMut.mutate({
+                            preferences: [{ ...pref, email }],
+                          })
                         }
                       />
                     </td>

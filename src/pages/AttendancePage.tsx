@@ -2,19 +2,17 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Building2,
   Calendar as CalendarIcon,
   Check,
   CheckCircle2,
   Clock,
   FileEdit,
-  Home,
-  LogIn,
-  LogOut,
+  FileSpreadsheet,
   Pencil,
   Plus,
   Settings2,
   Star,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -30,21 +28,26 @@ import {
   formatTimeOnly,
   getCurrentMonth,
   getTodayDateInput,
+  humanizeEnum,
   localDateTimeToUtcIso,
   shiftTimeToUtcIso,
   utcIsoToLocalTimeInput,
 } from '@/utils/format';
 import {
   formatBreaks,
-  getAttendanceState,
-  getBreakSeconds,
+  DAY_STATUSES,
   hasIncompleteBreak,
   toBreakPayload,
   toBreakRows,
   type BreakRow,
 } from '@/utils/attendance';
-import { useLiveElapsed } from '@/hooks/useLiveElapsed';
 import { BreaksEditor } from '@/components/common/BreaksEditor';
+import {
+  AttendanceDayModal,
+  type AttendanceDayTarget,
+} from '@/features/attendance/AttendanceDayModal';
+import { AttendanceDayList } from '@/features/attendance/AttendanceDayList';
+import { AttendanceSheetPanel } from '@/features/attendance/AttendanceSheetPanel';
 import {
   Avatar,
   Badge,
@@ -57,7 +60,6 @@ import {
   Modal,
   PageHeader,
   Pagination,
-  RollingTime,
   Select,
   Skeleton,
   StatusPill,
@@ -67,6 +69,7 @@ import {
 } from '@/components/ui';
 import type {
   AttendanceCorrection,
+  AttendanceDayStatus,
   AttendanceRecord,
   CalendarDay,
   ShiftItem,
@@ -77,7 +80,9 @@ type AttendanceTab =
   | 'my'
   | 'calendar'
   | 'corrections'
+  | 'day'
   | 'team'
+  | 'sheet'
   | 'approvals'
   | 'shifts';
 
@@ -97,12 +102,10 @@ export function AttendancePage() {
 
   const tab = (searchParams.get('tab') as AttendanceTab) || 'my';
   const setTab = (next: AttendanceTab) => {
-    const params = new URLSearchParams(searchParams);
-    params.set('tab', next);
-    setSearchParams(params, { replace: true });
+    // The other parameters are filters of the tab that is left
+    setSearchParams({ tab: next }, { replace: true });
   };
   const [month, setMonth] = useState(getCurrentMonth());
-  const [workMode, setWorkMode] = useState<WorkMode>('OFFICE');
   const [selectedDay, setSelectedDay] = useState<CalendarDay | null>(null);
 
   // Correction request modal
@@ -120,6 +123,8 @@ export function AttendancePage() {
   const [teamFrom, setTeamFrom] = useState(`${getCurrentMonth()}-01`);
   const [teamTo, setTeamTo] = useState(getTodayDateInput());
   const [teamLateOnly, setTeamLateOnly] = useState(false);
+  const [teamStatus, setTeamStatus] = useState<AttendanceDayStatus | ''>('');
+  const [dayTarget, setDayTarget] = useState<AttendanceDayTarget | null>(null);
   const [correctingRecord, setCorrectingRecord] =
     useState<AttendanceRecord | null>(null);
   const [editIn, setEditIn] = useState('');
@@ -141,11 +146,7 @@ export function AttendancePage() {
   const [shiftEnd, setShiftEnd] = useState('18:30');
   const [shiftGrace, setShiftGrace] = useState('15');
   const [shiftBreak, setShiftBreak] = useState('0');
-
-  const todayQuery = useQuery({
-    queryKey: ['attendance', 'today'],
-    queryFn: attendanceApi.today,
-  });
+  const [shiftHalfDay, setShiftHalfDay] = useState('');
 
   const myMonthQuery = useQuery({
     queryKey: ['attendance', 'my', month],
@@ -176,7 +177,11 @@ export function AttendancePage() {
   });
 
   const teamQuery = useQuery({
-    queryKey: ['attendance', 'team', { teamPage, teamFrom, teamTo, teamLateOnly }],
+    queryKey: [
+      'attendance',
+      'team',
+      { teamPage, teamFrom, teamTo, teamLateOnly, teamStatus },
+    ],
     queryFn: () =>
       attendanceApi.listTeam({
         page: teamPage,
@@ -184,13 +189,15 @@ export function AttendancePage() {
         from: teamFrom || undefined,
         to: teamTo || undefined,
         late: teamLateOnly || undefined,
+        status: teamStatus || undefined,
       }),
     enabled: tab === 'team' && can(PERMISSIONS.ATTENDANCE_VIEW),
   });
 
   const approvalsQuery = useQuery({
     queryKey: ['corrections', 'team'],
-    queryFn: () => attendanceApi.teamCorrections({ status: 'PENDING', size: 50 }),
+    queryFn: () =>
+      attendanceApi.teamCorrections({ status: 'PENDING', size: 50 }),
     enabled: tab === 'approvals' && can(PERMISSIONS.ATTENDANCE_APPROVE),
   });
 
@@ -204,24 +211,9 @@ export function AttendancePage() {
   const shiftBreaksSupported = Boolean(
     shiftsQuery.data?.items.some((s) => s.breakMinutes !== undefined),
   );
-
-  const checkInMut = useMutation({
-    mutationFn: () => attendanceApi.checkIn(today?.workMode ?? workMode),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['attendance'] });
-      toast.success(today ? 'Welcome back!' : 'Checked in successfully');
-    },
-    onError: (err) => toast.error(getErrorMessage(err)),
-  });
-
-  const checkOutMut = useMutation({
-    mutationFn: attendanceApi.checkOut,
-    onSuccess: (r) => {
-      void queryClient.invalidateQueries({ queryKey: ['attendance'] });
-      toast.success(`Checked out! Total: ${formatMinutes(r.workedMinutes)}`);
-    },
-    onError: (err) => toast.error(getErrorMessage(err)),
-  });
+  const shiftHalfDaySupported = Boolean(
+    shiftsQuery.data?.items.some((s) => s.halfDayBefore !== undefined),
+  );
 
   const createCorrMut = useMutation({
     mutationFn: () =>
@@ -273,6 +265,7 @@ export function AttendancePage() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['attendance'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       toast.success('Attendance updated');
       setCorrectingRecord(null);
     },
@@ -283,12 +276,19 @@ export function AttendancePage() {
     mutationFn: () => {
       const { item, action } = decisionTarget!;
       return action === 'approve'
-        ? attendanceApi.approveCorrection(item.id, decisionNote.trim() || undefined)
-        : attendanceApi.rejectCorrection(item.id, decisionNote.trim() || undefined);
+        ? attendanceApi.approveCorrection(
+            item.id,
+            decisionNote.trim() || undefined,
+          )
+        : attendanceApi.rejectCorrection(
+            item.id,
+            decisionNote.trim() || undefined,
+          );
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['corrections'] });
       void queryClient.invalidateQueries({ queryKey: ['attendance'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       toast.success(
         decisionTarget?.action === 'approve'
           ? 'Correction approved'
@@ -310,6 +310,7 @@ export function AttendancePage() {
         ...(shiftBreaksSupported
           ? { breakMinutes: Number(shiftBreak) || 0 }
           : {}),
+        ...(shiftHalfDay ? { halfDayBefore: shiftHalfDay } : {}),
       };
       return editingShift
         ? shiftsApi.update(editingShift.id, payload)
@@ -342,30 +343,58 @@ export function AttendancePage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const today = todayQuery.data;
-  const state = getAttendanceState(today);
-  const isCheckedIn = state === 'working';
-  const isAway = state === 'away';
-  const isFinished = state === 'finished';
-  const workClock = useLiveElapsed(
-    today?.checkInAt,
-    isCheckedIn,
-    getBreakSeconds(today),
-  );
-  const awayClock = useLiveElapsed(today?.checkOutAt, isAway);
-
   const tabItems = [
-    { key: 'my' as AttendanceTab, label: 'My Attendance', icon: <Clock className="h-3.5 w-3.5" /> },
-    { key: 'calendar' as AttendanceTab, label: 'Calendar', icon: <CalendarIcon className="h-3.5 w-3.5" /> },
-    { key: 'corrections' as AttendanceTab, label: 'Corrections', icon: <FileEdit className="h-3.5 w-3.5" /> },
+    {
+      key: 'my' as AttendanceTab,
+      label: 'My Attendance',
+      icon: <Clock className="h-3.5 w-3.5" />,
+    },
+    {
+      key: 'calendar' as AttendanceTab,
+      label: 'Calendar',
+      icon: <CalendarIcon className="h-3.5 w-3.5" />,
+    },
+    {
+      key: 'corrections' as AttendanceTab,
+      label: 'Corrections',
+      icon: <FileEdit className="h-3.5 w-3.5" />,
+    },
     ...(can(PERMISSIONS.ATTENDANCE_VIEW)
-      ? [{ key: 'team' as AttendanceTab, label: 'Team', icon: <Users className="h-3.5 w-3.5" /> }]
+      ? [
+          {
+            key: 'day' as AttendanceTab,
+            label: "Who's here",
+            icon: <UserCheck className="h-3.5 w-3.5" />,
+          },
+          {
+            key: 'team' as AttendanceTab,
+            label: 'Team',
+            icon: <Users className="h-3.5 w-3.5" />,
+          },
+        ]
       : []),
     ...(can(PERMISSIONS.ATTENDANCE_APPROVE)
-      ? [{ key: 'approvals' as AttendanceTab, label: 'Approvals', icon: <CheckCircle2 className="h-3.5 w-3.5" /> }]
+      ? [
+          {
+            key: 'approvals' as AttendanceTab,
+            label: 'Approvals',
+            icon: <CheckCircle2 className="h-3.5 w-3.5" />,
+          },
+        ]
       : []),
     ...(can(PERMISSIONS.ATTENDANCE_MANAGE)
-      ? [{ key: 'shifts' as AttendanceTab, label: 'Shifts', icon: <Settings2 className="h-3.5 w-3.5" /> }]
+      ? [
+          {
+            key: 'sheet' as AttendanceTab,
+            label: 'Monthly Sheet',
+            icon: <FileSpreadsheet className="h-3.5 w-3.5" />,
+          },
+          {
+            key: 'shifts' as AttendanceTab,
+            label: 'Shifts',
+            icon: <Settings2 className="h-3.5 w-3.5" />,
+          },
+        ]
       : []),
   ];
 
@@ -384,7 +413,7 @@ export function AttendancePage() {
     <div className="space-y-5">
       <PageHeader
         title="Attendance"
-        description="Track daily check-ins, monthly hours, calendars, corrections, and shifts."
+        description="Monthly attendance, calendars, corrections, and shifts."
         actions={
           <Button
             variant="secondary"
@@ -407,97 +436,6 @@ export function AttendancePage() {
       {/* ---------- MY ATTENDANCE ---------- */}
       {tab === 'my' && (
         <div className="animate-enter space-y-5">
-          <Card className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-slate-500">
-                Today • {formatDate(getTodayDateInput())}
-              </p>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                {isCheckedIn
-                  ? `Checked in at ${formatTimeOnly(today?.checkInAt)}`
-                  : isAway
-                    ? `Checked out at ${formatTimeOnly(today?.checkOutAt)}`
-                    : isFinished
-                      ? `Completed (${formatMinutes(today?.workedMinutes)})`
-                      : 'Not checked in yet'}
-              </h2>
-              {(isCheckedIn || isAway) && (
-                <p className="text-sm tabular-nums text-slate-600 dark:text-slate-300">
-                  {isCheckedIn
-                    ? 'Working for '
-                    : `${formatMinutes(today?.workedMinutes)} worked • Away for `}
-                  <RollingTime value={isCheckedIn ? workClock : awayClock} />
-                </p>
-              )}
-              {today && (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <StatusPill status={today.workMode} />
-                  {today.lateMinutes > 0 && (
-                    <Badge tone="amber">{today.lateMinutes}m late</Badge>
-                  )}
-                  {today.overtimeMinutes > 0 && (
-                    <Badge tone="emerald">
-                      +{formatMinutes(today.overtimeMinutes)} OT
-                    </Badge>
-                  )}
-                  {Boolean(today.breakMinutes) && (
-                    <span title={formatBreaks(today.breaks)}>
-                      <Badge>{formatMinutes(today.breakMinutes)} break</Badge>
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              {!today && (
-                <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
-                  {(['OFFICE', 'HOME'] as WorkMode[]).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setWorkMode(m)}
-                      className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium ${
-                        workMode === m
-                          ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
-                          : 'text-slate-500'
-                      }`}
-                    >
-                      {m === 'OFFICE' ? (
-                        <Building2 className="h-3.5 w-3.5" />
-                      ) : (
-                        <Home className="h-3.5 w-3.5" />
-                      )}
-                      {m === 'OFFICE' ? 'Office' : 'WFH'}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {isCheckedIn ? (
-                <Button
-                  variant="danger"
-                  loading={checkOutMut.isPending}
-                  icon={<LogOut className="h-4 w-4" />}
-                  onClick={() => checkOutMut.mutate()}
-                >
-                  Check out
-                </Button>
-              ) : isFinished ? (
-                <Badge tone="emerald">Finished for today</Badge>
-              ) : (
-                <Button
-                  variant="success"
-                  className="pulse-ring"
-                  loading={checkInMut.isPending}
-                  icon={<LogIn className="h-4 w-4" />}
-                  onClick={() => checkInMut.mutate()}
-                >
-                  {isAway ? 'Check in again' : 'Check in'}
-                </Button>
-              )}
-            </div>
-          </Card>
-
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               Monthly Summary
@@ -519,15 +457,17 @@ export function AttendancePage() {
             />
           ) : myMonthQuery.data ? (
             <>
-              <div
-                className={`grid gap-3 sm:grid-cols-2 ${
-                  myMonthQuery.data.breakMinutes === undefined
-                    ? 'lg:grid-cols-5'
-                    : 'lg:grid-cols-3 xl:grid-cols-6'
-                }`}
-              >
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]">
                 {[
                   { label: 'Days Present', val: myMonthQuery.data.daysPresent },
+                  ...(myMonthQuery.data.halfDays === undefined
+                    ? []
+                    : [
+                        {
+                          label: 'Half Days',
+                          val: myMonthQuery.data.halfDays,
+                        },
+                      ]),
                   { label: 'WFH Days', val: myMonthQuery.data.daysFromHome },
                   { label: 'Days Late', val: myMonthQuery.data.daysLate },
                   {
@@ -570,6 +510,7 @@ export function AttendancePage() {
                       <thead className="border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-semibold text-slate-500">
                         <tr>
                           <th className="px-5 py-3">Date</th>
+                          <th className="px-4 py-3">Status</th>
                           <th className="px-4 py-3">Check-In</th>
                           <th className="px-4 py-3">Check-Out</th>
                           <th className="px-4 py-3">Mode</th>
@@ -582,8 +523,11 @@ export function AttendancePage() {
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-xs">
                         {myMonthQuery.data.days.map((d) => (
                           <tr key={d.id}>
-                            <td className="px-5 py-3 font-medium">
+                            <td className="whitespace-nowrap px-5 py-3 font-medium">
                               {formatDate(d.date)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <StatusPill status={d.status} />
                             </td>
                             <td className="px-4 py-3">
                               {formatTimeOnly(d.checkInAt)}
@@ -698,7 +642,9 @@ export function AttendancePage() {
                         </span>
                         <span
                           className={`h-2 w-2 rounded-full ${
-                            d.status ? CAL_DOT[d.status] : 'bg-slate-200 dark:bg-slate-700'
+                            d.status
+                              ? CAL_DOT[d.status]
+                              : 'bg-slate-200 dark:bg-slate-700'
                           }`}
                         />
                       </button>
@@ -723,20 +669,34 @@ export function AttendancePage() {
                       <span className="font-medium text-slate-500">Status</span>
                       <StatusPill status={selectedDay.status} />
                     </div>
+                    {selectedDay.otherHalf && (
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-slate-500">
+                          Other half
+                        </span>
+                        <StatusPill status={selectedDay.otherHalf} />
+                      </div>
+                    )}
                     {selectedDay.holiday && (
                       <div className="flex items-center justify-between">
-                        <span className="font-medium text-slate-500">Holiday</span>
+                        <span className="font-medium text-slate-500">
+                          Holiday
+                        </span>
                         <span className="font-semibold text-cyan-700 dark:text-cyan-300">
                           {selectedDay.holiday}
                         </span>
                       </div>
                     )}
                     <div className="flex items-center justify-between">
-                      <span className="font-medium text-slate-500">Check-In</span>
+                      <span className="font-medium text-slate-500">
+                        Check-In
+                      </span>
                       <span>{formatTimeOnly(selectedDay.checkInAt)}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="font-medium text-slate-500">Check-Out</span>
+                      <span className="font-medium text-slate-500">
+                        Check-Out
+                      </span>
                       <span>{formatTimeOnly(selectedDay.checkOutAt)}</span>
                     </div>
                     {selectedDay.breakMinutes !== undefined && (
@@ -760,7 +720,9 @@ export function AttendancePage() {
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="font-medium text-slate-500">Overtime</span>
+                      <span className="font-medium text-slate-500">
+                        Overtime
+                      </span>
                       <span>
                         {selectedDay.overtimeMinutes > 0
                           ? formatMinutes(selectedDay.overtimeMinutes)
@@ -799,7 +761,7 @@ export function AttendancePage() {
               <EmptyState
                 icon={<FileEdit className="h-5 w-5" />}
                 title="No correction requests"
-                description="Forgot to check in or out? Request a correction above."
+                description="Is a recorded day wrong? Request a correction above."
               />
             </div>
           ) : (
@@ -846,6 +808,11 @@ export function AttendancePage() {
         </Card>
       )}
 
+      {/* ---------- EVERYONE ON ONE DAY ---------- */}
+      {tab === 'day' && can(PERMISSIONS.ATTENDANCE_VIEW) && (
+        <AttendanceDayList />
+      )}
+
       {/* ---------- TEAM ATTENDANCE ---------- */}
       {tab === 'team' && can(PERMISSIONS.ATTENDANCE_VIEW) && (
         <div className="animate-enter space-y-4">
@@ -881,6 +848,33 @@ export function AttendancePage() {
               />
               Late only
             </label>
+            <Select
+              aria-label="Status"
+              value={teamStatus}
+              onChange={(e) => {
+                setTeamStatus(e.target.value as AttendanceDayStatus | '');
+                setTeamPage(0);
+              }}
+              className="w-36"
+            >
+              <option value="">All statuses</option>
+              {DAY_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {humanizeEnum(s)}
+                </option>
+              ))}
+            </Select>
+            {can(PERMISSIONS.ATTENDANCE_MANAGE) &&
+              can(PERMISSIONS.USER_VIEW) && (
+                <Button
+                  size="sm"
+                  className="ml-auto"
+                  icon={<Plus className="h-4 w-4" />}
+                  onClick={() => setDayTarget({})}
+                >
+                  Enter a day
+                </Button>
+              )}
           </Card>
 
           {teamQuery.isLoading ? (
@@ -898,6 +892,7 @@ export function AttendancePage() {
                     <tr>
                       <th className="px-5 py-3">Member</th>
                       <th className="px-4 py-3">Date</th>
+                      <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3">In / Out</th>
                       <th className="px-4 py-3">Mode</th>
                       <th className="px-4 py-3">Worked</th>
@@ -919,10 +914,16 @@ export function AttendancePage() {
                             </span>
                           </div>
                         </td>
-                        <td className="px-4 py-3">{formatDate(r.date)}</td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          {formatDate(r.date)}
+                        </td>
                         <td className="px-4 py-3">
-                          {formatTimeOnly(r.checkInAt)} –{' '}
-                          {formatTimeOnly(r.checkOutAt)}
+                          <StatusPill status={r.status} />
+                        </td>
+                        <td className="px-4 py-3">
+                          {r.checkInAt
+                            ? `${formatTimeOnly(r.checkInAt)} – ${formatTimeOnly(r.checkOutAt)}`
+                            : '—'}
                         </td>
                         <td className="px-4 py-3">
                           <StatusPill status={r.workMode} />
@@ -950,13 +951,19 @@ export function AttendancePage() {
                               size="xs"
                               icon={<Pencil className="h-3.5 w-3.5" />}
                               onClick={() => {
+                                if (r.status) {
+                                  setDayTarget({ record: r });
+                                  return;
+                                }
                                 setCorrectingRecord(r);
                                 setEditIn(utcIsoToLocalTimeInput(r.checkInAt));
-                                setEditOut(utcIsoToLocalTimeInput(r.checkOutAt));
+                                setEditOut(
+                                  utcIsoToLocalTimeInput(r.checkOutAt),
+                                );
                                 setEditBreaks(null);
                               }}
                             >
-                              Correct
+                              {r.status ? 'Edit' : 'Correct'}
                             </Button>
                           </td>
                         )}
@@ -977,6 +984,11 @@ export function AttendancePage() {
             </Card>
           )}
         </div>
+      )}
+
+      {/* ---------- MONTHLY SHEET ---------- */}
+      {tab === 'sheet' && can(PERMISSIONS.ATTENDANCE_MANAGE) && (
+        <AttendanceSheetPanel />
       )}
 
       {/* ---------- TEAM CORRECTION APPROVALS ---------- */}
@@ -1085,6 +1097,7 @@ export function AttendancePage() {
                 setShiftEnd('18:30');
                 setShiftGrace('15');
                 setShiftBreak('0');
+                setShiftHalfDay('');
                 setShiftModalOpen(true);
               }}
             >
@@ -1137,6 +1150,13 @@ export function AttendancePage() {
                         • Planned break: <strong>{s.breakMinutes} min</strong>
                       </>
                     )}
+                    {s.halfDayBefore && (
+                      <>
+                        {' '}
+                        • Half day if leaving before{' '}
+                        <strong>{formatShiftTime(s.halfDayBefore)}</strong>
+                      </>
+                    )}
                   </p>
                   <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                     <Button
@@ -1150,6 +1170,11 @@ export function AttendancePage() {
                         setShiftEnd(formatShiftTime(s.endTime));
                         setShiftGrace(String(s.graceMinutes));
                         setShiftBreak(String(s.breakMinutes ?? 0));
+                        setShiftHalfDay(
+                          s.halfDayBefore
+                            ? formatShiftTime(s.halfDayBefore)
+                            : '',
+                        );
                         setShiftModalOpen(true);
                       }}
                     >
@@ -1173,6 +1198,11 @@ export function AttendancePage() {
       )}
 
       {/* Modals */}
+      <AttendanceDayModal
+        target={dayTarget}
+        onClose={() => setDayTarget(null)}
+      />
+
       <Modal
         open={corrModalOpen}
         onClose={() => setCorrModalOpen(false)}
@@ -1239,10 +1269,7 @@ export function AttendancePage() {
             />
           </Field>
           <div className="flex justify-end gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => setCorrModalOpen(false)}
-            >
+            <Button variant="secondary" onClick={() => setCorrModalOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={createCorrMut.isPending}>
@@ -1329,10 +1356,7 @@ export function AttendancePage() {
             />
           </Field>
           <div className="flex justify-end gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => setDecisionTarget(null)}
-            >
+            <Button variant="secondary" onClick={() => setDecisionTarget(null)}>
               Cancel
             </Button>
             <Button
@@ -1402,6 +1426,22 @@ export function AttendancePage() {
                 max={240}
                 value={shiftBreak}
                 onChange={(e) => setShiftBreak(e.target.value)}
+              />
+            </Field>
+          )}
+          {shiftHalfDaySupported && (
+            <Field
+              label="Half day if leaving before"
+              hint={
+                editingShift
+                  ? 'After the start and not after the end. Left empty, it stays as it is.'
+                  : 'After the start and not after the end. Left empty: 2 hours before the end.'
+              }
+            >
+              <Input
+                type="time"
+                value={shiftHalfDay}
+                onChange={(e) => setShiftHalfDay(e.target.value)}
               />
             </Field>
           )}

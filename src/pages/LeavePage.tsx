@@ -179,6 +179,7 @@ export function LeavePage() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['leaves'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       void queryClient.invalidateQueries({ queryKey: ['leave-balances'] });
       toast.success('Leave request submitted');
       setApplyOpen(false);
@@ -191,6 +192,7 @@ export function LeavePage() {
     mutationFn: (id: number) => leaveApi.cancel(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['leaves'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       void queryClient.invalidateQueries({ queryKey: ['leave-balances'] });
       toast.success('Leave cancelled');
     },
@@ -202,6 +204,7 @@ export function LeavePage() {
       leaveApi.approve(id, approveNote.trim() || undefined),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['leaves'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       toast.success('Leave approved');
       setDetailId(null);
       setApproveNote('');
@@ -213,6 +216,7 @@ export function LeavePage() {
     mutationFn: (id: number) => leaveApi.reject(id, rejectNote.trim()),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['leaves'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       toast.success('Leave rejected');
       setDetailId(null);
       setRejectNote('');
@@ -247,6 +251,7 @@ export function LeavePage() {
       leaveApi.addHoliday({ date: holidayDate, name: holidayName.trim() }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['holidays'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       setHolidayDate('');
       setHolidayName('');
       toast.success('Holiday added');
@@ -258,19 +263,40 @@ export function LeavePage() {
     mutationFn: (id: number) => leaveApi.deleteHoliday(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['holidays'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       toast.success('Holiday deleted');
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
   const tabItems = [
-    { key: 'my' as LeaveTab, label: 'My Leave', icon: <CalendarOff className="h-3.5 w-3.5" /> },
-    { key: 'away' as LeaveTab, label: 'Who is Away', icon: <CalendarDays className="h-3.5 w-3.5" /> },
+    {
+      key: 'my' as LeaveTab,
+      label: 'My Leave',
+      icon: <CalendarOff className="h-3.5 w-3.5" />,
+    },
+    {
+      key: 'away' as LeaveTab,
+      label: 'Who is Away',
+      icon: <CalendarDays className="h-3.5 w-3.5" />,
+    },
     ...(can(PERMISSIONS.LEAVE_APPROVE)
-      ? [{ key: 'approvals' as LeaveTab, label: 'Approvals', icon: <CheckCircle2 className="h-3.5 w-3.5" /> }]
+      ? [
+          {
+            key: 'approvals' as LeaveTab,
+            label: 'Approvals',
+            icon: <CheckCircle2 className="h-3.5 w-3.5" />,
+          },
+        ]
       : []),
     ...(can(PERMISSIONS.LEAVE_POLICY_MANAGE)
-      ? [{ key: 'settings' as LeaveTab, label: 'Settings', icon: <Settings2 className="h-3.5 w-3.5" /> }]
+      ? [
+          {
+            key: 'settings' as LeaveTab,
+            label: 'Settings',
+            icon: <Settings2 className="h-3.5 w-3.5" />,
+          },
+        ]
       : []),
   ];
 
@@ -975,7 +1001,9 @@ export function LeavePage() {
                     className="w-full"
                     loading={approveMut.isPending}
                     icon={<Check className="h-4 w-4" />}
-                    onClick={() => approveMut.mutate(detailQuery.data!.leave.id)}
+                    onClick={() =>
+                      approveMut.mutate(detailQuery.data!.leave.id)
+                    }
                   >
                     Approve leave
                   </Button>
