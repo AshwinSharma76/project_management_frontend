@@ -23,10 +23,9 @@ import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { heartbeatApi } from '@/services/api';
 import { ApiError } from '@/services/api-client';
-import { env } from '@/config/env';
 import { ChristmasDecor } from '@/components/common/ChristmasDecor';
 import { SeasonalBackground } from '@/components/common/SeasonalBackground';
-import { BrandMark, Button, Field, Input } from '@/components/ui';
+import { BrandLogo, Button, Field, Input } from '@/components/ui';
 
 export function LoginPage() {
   const { isAuthenticated, login } = useAuth();
@@ -125,11 +124,8 @@ export function LoginPage() {
           <div className="h-[28rem] w-[28rem] animate-drift rounded-full bg-accent/25 blur-3xl [animation-direction:alternate-reverse]" />
         </motion.div>
 
-        <div className="relative flex items-center gap-3">
-          <BrandMark size="md" />
-          <span className="text-lg font-bold tracking-tight">
-            {env.appName}
-          </span>
+        <div className="relative">
+          <BrandLogo size="lg" onDark />
         </div>
 
         <motion.div
@@ -182,11 +178,8 @@ export function LoginPage() {
           className="w-full max-w-md"
         >
           <div className="mb-8 flex items-center justify-between">
-            <div className="flex items-center gap-2.5 lg:hidden">
-              <BrandMark />
-              <span className="text-base font-bold text-slate-900 dark:text-white">
-                {env.appName}
-              </span>
+            <div className="lg:hidden">
+              <BrandLogo />
             </div>
 
             <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-slate-900 px-3 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-800">

@@ -27,9 +27,14 @@ import { useSeason, type SeasonSetting } from '@/hooks/useSeason';
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 import { PERMISSIONS } from '@/utils/permissions';
 import { SCENES } from '@/utils/season';
-import { env } from '@/config/env';
 import { cn } from '@/utils/cn';
-import { Avatar, BrandMark, PageSkeleton, Select } from '@/components/ui';
+import {
+  Avatar,
+  BrandLogo,
+  BrandMark,
+  PageSkeleton,
+  Select,
+} from '@/components/ui';
 import { BackToTop } from '@/components/common/BackToTop';
 import { ChristmasDecor } from '@/components/common/ChristmasDecor';
 import { LoadingBar } from '@/components/common/LoadingBar';
@@ -112,7 +117,10 @@ function LiveIndicator({
           />
         )}
         <span
-          className={cn('relative inline-flex h-2 w-2 rounded-full', meta.color)}
+          className={cn(
+            'relative inline-flex h-2 w-2 rounded-full',
+            meta.color,
+          )}
         />
       </span>
       {meta.label}
@@ -272,12 +280,7 @@ export function AppLayout() {
           )}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <BrandMark />
-            {!collapsed && (
-              <span className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white">
-                {env.appName}
-              </span>
-            )}
+            {collapsed ? <BrandMark /> : <BrandLogo />}
           </div>
         </div>
 
@@ -321,12 +324,7 @@ export function AppLayout() {
               className="relative z-10 flex h-full w-64 flex-col bg-white dark:bg-slate-900 shadow-2xl"
             >
               <div className="flex h-16 items-center justify-between border-b border-slate-200 dark:border-slate-800 px-4">
-                <div className="flex items-center gap-2.5">
-                  <BrandMark />
-                  <span className="text-sm font-bold text-slate-900 dark:text-white">
-                    {env.appName}
-                  </span>
-                </div>
+                <BrandLogo />
                 <button
                   type="button"
                   onClick={() => setMobileOpen(false)}
@@ -499,7 +497,6 @@ export function AppLayout() {
         </main>
 
         <BackToTop />
-
       </div>
     </div>
   );

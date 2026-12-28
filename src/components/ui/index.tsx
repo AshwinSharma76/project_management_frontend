@@ -33,44 +33,90 @@ import { prefersReducedMotion, ripple } from '@/utils/effects';
 import { getInitials, humanizeEnum } from '@/utils/format';
 import { ApiError } from '@/services/api-client';
 
-// ---------- BrandMark ----------
-const brandMarkSizes = {
-  sm: 'h-9 w-9 rounded-xl text-sm',
-  md: 'h-10 w-10 rounded-xl text-base',
-  lg: 'h-12 w-12 rounded-2xl text-lg',
+// ---------- Brand ----------
+const BRAND_NAME = 'SKYBRIDGE EAGLE';
+const BRAND_TAGLINE = 'PMS & HRMS';
+
+const brandLogoSizes = {
+  sm: { name: 'text-lg', tagline: 'text-xs' },
+  md: { name: 'text-2xl', tagline: 'text-base' },
+  lg: { name: 'text-3xl', tagline: 'text-lg' },
 };
 
-export function BrandMark({ size = 'sm' }: { size?: 'sm' | 'md' | 'lg' }) {
+/** The company name as the logo. `onDark` is for areas that are always dark. */
+export function BrandLogo({
+  size = 'sm',
+  onDark = false,
+}: {
+  size?: 'sm' | 'md' | 'lg';
+  onDark?: boolean;
+}) {
+  const { scene } = useSeason();
+  const styles = brandLogoSizes[size];
+  return (
+    <span className="inline-flex flex-col text-left leading-tight">
+      <span
+        className={cn(
+          'relative w-fit whitespace-nowrap font-bold tracking-tight',
+          styles.name,
+          onDark ? 'text-white' : 'text-slate-900 dark:text-white',
+        )}
+      >
+        {BRAND_NAME}
+        {scene === 'christmas' && (
+          <SantaHat className="-right-[0.6em] -top-[0.3em] w-[1em]" />
+        )}
+      </span>
+      <span
+        className={cn(
+          'font-medium',
+          styles.tagline,
+          onDark ? 'text-brand-200' : 'text-brand-600 dark:text-brand-400',
+        )}
+      >
+        {BRAND_TAGLINE}
+      </span>
+    </span>
+  );
+}
+
+/** The initials, for places that are too narrow for the full name. */
+export function BrandMark() {
   const { scene } = useSeason();
   return (
     <span
-      aria-hidden="true"
-      className={cn(
-        'relative flex shrink-0 items-center justify-center bg-gradient-to-br from-brand-500 to-brand-700 font-bold text-white shadow-sm shadow-brand-600/25',
-        brandMarkSizes[size],
-      )}
+      role="img"
+      aria-label={`${BRAND_NAME} ${BRAND_TAGLINE}`}
+      className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-bold text-white shadow-sm shadow-brand-600/25"
     >
-      P
+      SE
       {scene === 'christmas' && (
-        <svg
-          viewBox="0 0 40 28"
-          data-decor="hat"
-          className="absolute -right-[28%] -top-[32%] w-[82%] rotate-[18deg]"
-        >
-          <path d="M5 21C7 6 22-2 34 11l1 6-6-3 2 7Z" fill="#dc2626" />
-          <rect
-            x="2"
-            y="19"
-            width="31"
-            height="7"
-            rx="3.5"
-            fill="#ffffff"
-            stroke="#cbd5e1"
-          />
-          <circle cx="35" cy="17" r="4" fill="#ffffff" stroke="#cbd5e1" />
-        </svg>
+        <SantaHat className="-right-[28%] -top-[32%] w-[82%]" />
       )}
     </span>
+  );
+}
+
+function SantaHat({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 40 28"
+      aria-hidden="true"
+      data-decor="hat"
+      className={cn('absolute rotate-[18deg]', className)}
+    >
+      <path d="M5 21C7 6 22-2 34 11l1 6-6-3 2 7Z" fill="#dc2626" />
+      <rect
+        x="2"
+        y="19"
+        width="31"
+        height="7"
+        rx="3.5"
+        fill="#ffffff"
+        stroke="#cbd5e1"
+      />
+      <circle cx="35" cy="17" r="4" fill="#ffffff" stroke="#cbd5e1" />
+    </svg>
   );
 }
 
@@ -426,13 +472,7 @@ export function Card({
 
 // ---------- Badge & StatusPill ----------
 type BadgeTone =
-  | 'slate'
-  | 'blue'
-  | 'sky'
-  | 'cyan'
-  | 'emerald'
-  | 'amber'
-  | 'rose';
+  'slate' | 'blue' | 'sky' | 'cyan' | 'emerald' | 'amber' | 'rose';
 
 const badgeTones: Record<BadgeTone, string> = {
   slate:
@@ -600,14 +640,7 @@ export function ProgressBar({
 
 // ---------- Skeleton ----------
 export function Skeleton({ className }: { className?: string }) {
-  return (
-    <div
-      className={cn(
-        'skeleton rounded-xl',
-        className,
-      )}
-    />
-  );
+  return <div className={cn('skeleton rounded-xl', className)} />;
 }
 
 export function PageSkeleton() {
@@ -738,8 +771,14 @@ export function Pagination({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 dark:border-slate-800 px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
       <span>
-        Showing <strong className="text-slate-700 dark:text-slate-200">{start}–{end}</strong> of{' '}
-        <strong className="text-slate-700 dark:text-slate-200">{totalItems}</strong>
+        Showing{' '}
+        <strong className="text-slate-700 dark:text-slate-200">
+          {start}–{end}
+        </strong>{' '}
+        of{' '}
+        <strong className="text-slate-700 dark:text-slate-200">
+          {totalItems}
+        </strong>
       </span>
       <div className="flex items-center gap-1.5">
         <Button
@@ -1092,7 +1131,9 @@ export function PageHeader({
           </p>
         )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      )}
     </div>
   );
 }

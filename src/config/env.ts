@@ -21,7 +21,6 @@ const rawBaseUrl =
   'https://project-management-uat.vercel.app/api/v1';
 
 export const env = {
-  appName: import.meta.env.VITE_APP_NAME ?? 'ProjectFlow',
   appEnv,
   apiBaseUrl: rawBaseUrl.replace(/\/+$/, ''),
   apiTimeoutMs: Math.max(
