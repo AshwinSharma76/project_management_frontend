@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessagesSquare,
   Moon,
   ShieldCheck,
   Sun,
@@ -25,6 +26,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useSeason, type SeasonSetting } from '@/hooks/useSeason';
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
+import { useChatUnread } from '@/features/chat/useChatUnread';
+import { UnreadBadge } from '@/features/chat/UnreadBadge';
 import { PERMISSIONS } from '@/utils/permissions';
 import { SCENES } from '@/utils/season';
 import { cn } from '@/utils/cn';
@@ -65,6 +68,7 @@ const MAIN_NAV: NavEntry[] = [
   },
   { to: '/attendance', label: 'Attendance', icon: Clock },
   { to: '/leave', label: 'Leave', icon: CalendarOff },
+  { to: '/chat', label: 'Chat', icon: MessagesSquare },
   { to: '/notifications', label: 'Notifications', icon: Bell },
 ];
 
@@ -133,12 +137,14 @@ function NavSection({
   items,
   collapsed,
   indicatorId,
+  unread,
   onNavigate,
 }: {
   title: string;
   items: NavEntry[];
   collapsed: boolean;
   indicatorId: string;
+  unread: Record<string, number>; // number to show, by path
   onNavigate: () => void;
 }) {
   return (
@@ -150,13 +156,14 @@ function NavSection({
       )}
       {items.map((item) => {
         const Icon = item.icon;
+        const count = unread[item.to] ?? 0;
         return (
           <NavLink
             key={item.to}
             to={item.to}
             onClick={onNavigate}
             title={collapsed ? item.label : undefined}
-            aria-label={item.label}
+            aria-label={count > 0 ? `${item.label}, ${count} unread` : item.label}
             className={({ isActive }) =>
               cn(
                 'group relative flex items-center gap-3 rounded-xl py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
@@ -180,6 +187,12 @@ function NavSection({
                 {!collapsed && (
                   <span className="relative truncate">{item.label}</span>
                 )}
+                <UnreadBadge
+                  count={count}
+                  className={
+                    collapsed ? 'absolute right-1 top-1' : 'relative ml-auto'
+                  }
+                />
               </>
             )}
           </NavLink>
@@ -194,6 +207,8 @@ export function AppLayout() {
   const { theme, toggleTheme } = useTheme();
   const season = useSeason();
   const liveState = useLiveUpdates();
+  const { messages: unreadMessages } = useChatUnread();
+  const unread = { '/chat': unreadMessages };
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -237,6 +252,7 @@ export function AppLayout() {
         items={visibleMain}
         collapsed={isCollapsed}
         indicatorId={indicatorId}
+        unread={unread}
         onNavigate={() => setMobileOpen(false)}
       />
       {visibleAdmin.length > 0 && (
@@ -245,6 +261,7 @@ export function AppLayout() {
           items={visibleAdmin}
           collapsed={isCollapsed}
           indicatorId={indicatorId}
+          unread={unread}
           onNavigate={() => setMobileOpen(false)}
         />
       )}

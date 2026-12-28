@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Archive,
@@ -13,6 +13,7 @@ import {
   History,
   Kanban,
   List,
+  MessagesSquare,
   Pencil,
   Plus,
   Trash2,
@@ -31,6 +32,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
+  chatApi,
   milestonesApi,
   projectsApi,
   tasksApi,
@@ -72,6 +74,7 @@ import {
   Tabs,
   Textarea,
 } from '@/components/ui';
+import { useChatUnread } from '@/features/chat/useChatUnread';
 import { ProjectFormModal } from '@/features/projects/ProjectFormModal';
 import { CopyProjectModal } from '@/features/projects/CopyProjectModal';
 import { BOARD_COLUMNS } from '@/features/tasks/boardColumns';
@@ -95,6 +98,13 @@ export function ProjectDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, can } = useAuth();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { supported: chatSupported } = useChatUnread();
+  const openChatMut = useMutation({
+    mutationFn: () => chatApi.ofProject(projectId),
+    onSuccess: (chat) => navigate(`/chat?id=${chat.id}`),
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
 
   const [tab, setTab] = useState<ProjectTab>('tasks');
   const [taskView, setTaskView] = useState<'board' | 'list'>('board');
@@ -436,6 +446,17 @@ export function ProjectDetailPage() {
                 }}
               >
                 New Task
+              </Button>
+            )}
+            {chatSupported && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<MessagesSquare className="h-3.5 w-3.5" />}
+                loading={openChatMut.isPending}
+                onClick={() => openChatMut.mutate()}
+              >
+                Chat
               </Button>
             )}
             {can(PERMISSIONS.PROJECT_CREATE) && (

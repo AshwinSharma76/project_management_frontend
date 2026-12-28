@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  AtSign,
   CalendarClock,
   Clock,
   MessageSquare,
@@ -136,6 +137,14 @@ export function describeNotification(n: NotificationItem): {
           : 'View attendance',
         href: '/attendance?tab=corrections',
       };
+    case 'CHAT_MENTION':
+      return {
+        title: n.chat?.name
+          ? `${actorName} mentioned you in ${n.chat.name}`
+          : `${actorName} mentioned you in a chat`,
+        subtitle: n.chat?.text ?? 'Open chat',
+        href: n.chat ? `/chat?id=${n.chat.id}` : '/chat',
+      };
     default:
       return {
         title: 'Notification',
@@ -150,6 +159,8 @@ export function getNotificationIcon(type: NotificationItem['type']) {
     return <AlertCircle className="h-4 w-4 text-rose-500" />;
   if (type.startsWith('COMMENT'))
     return <MessageSquare className="h-4 w-4 text-sky-500" />;
+  if (type === 'CHAT_MENTION')
+    return <AtSign className="h-4 w-4 text-brand-500" />;
   if (type.startsWith('LEAVE'))
     return <CalendarClock className="h-4 w-4 text-cyan-500" />;
   if (type.startsWith('CORRECTION'))

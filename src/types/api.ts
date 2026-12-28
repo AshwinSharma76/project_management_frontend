@@ -459,7 +459,8 @@ export type NotificationType =
   | 'LEAVE_CANCELLED'
   | 'CORRECTION_REQUESTED'
   | 'CORRECTION_APPROVED'
-  | 'CORRECTION_REJECTED';
+  | 'CORRECTION_REJECTED'
+  | 'CHAT_MENTION';
 
 export interface NotificationItem {
   id: number;
@@ -484,6 +485,14 @@ export interface NotificationItem {
     id: number;
     date: string;
     status: string;
+  } | null;
+  // Missing on servers without chat. The name is null in a direct chat.
+  chat?: {
+    id: number;
+    type: ChatType;
+    name: string | null;
+    messageId: number;
+    text: string | null;
   } | null;
   read: boolean;
   createdAt: string;
@@ -850,6 +859,88 @@ export interface HeartbeatData {
   uptimeSeconds: number;
 }
 
+// ---------- Chat ----------
+export type ChatType = 'DIRECT' | 'GROUP' | 'PROJECT';
+
+export interface ChatItem {
+  id: number;
+  type: ChatType;
+  name: string;
+  partner: UserRef | null; // only in a direct chat
+  partnerOnline: boolean;
+  partnerLastSeenAt: string | null;
+  projectId: number | null;
+  groupAdmin: boolean;
+  canWrite: boolean;
+  unreadCount: number; // the server stops counting at 100
+  lastMessage: {
+    id: number;
+    author: UserRef;
+    text: string | null;
+    deleted: boolean;
+    createdAt: string;
+  } | null;
+}
+
+export interface ChatQuery extends ListQuery {
+  type?: ChatType;
+}
+
+export interface ChatUnreadCount {
+  chats: number;
+  messages: number;
+}
+
+export interface ChatPresence {
+  userId: number;
+  online: boolean;
+  lastSeenAt: string | null;
+}
+
+export interface ChatPerson extends UserRef {
+  online: boolean;
+  lastSeenAt: string | null;
+}
+
+export interface ChatMember {
+  user: UserRef;
+  admin: boolean;
+  online: boolean;
+  lastSeenAt: string | null;
+}
+
+export interface ChatMessage {
+  id: number;
+  chatId: number;
+  author: UserRef;
+  text: string | null;
+  mentions: UserRef[];
+  mentionAll: boolean;
+  replyTo: {
+    id: number;
+    author: UserRef;
+    text: string | null;
+    deleted: boolean;
+  } | null;
+  createdAt: string;
+  editedAt: string | null;
+  deleted: boolean;
+  deletedByOther: boolean;
+  canEdit: boolean;
+  canDeleteForEveryone: boolean;
+}
+
+export interface ChatMessagePage {
+  items: ChatMessage[]; // oldest first
+  hasMore: boolean;
+}
+
+export interface ChatMessagePayload {
+  text: string;
+  mentionedUserIds?: number[];
+  mentionAll?: boolean;
+}
+
 // ---------- Live SSE ----------
 export type LiveResource =
   | 'PROJECT'
@@ -867,7 +958,10 @@ export type LiveResource =
   | 'LEAVE'
   | 'ATTENDANCE'
   | 'ATTENDANCE_CORRECTION'
-  | 'SHIFT';
+  | 'SHIFT'
+  | 'CHAT'
+  | 'CHAT_MESSAGE'
+  | 'PRESENCE';
 
 export type LiveEvent =
   | { type: 'ready' }
