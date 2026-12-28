@@ -40,6 +40,9 @@ const AttendancePage = lazy(() =>
 const LeavePage = lazy(() =>
   import('@/pages/LeavePage').then((m) => ({ default: m.LeavePage })),
 );
+const ChatPage = lazy(() =>
+  import('@/pages/ChatPage').then((m) => ({ default: m.ChatPage })),
+);
 const NotificationsPage = lazy(() =>
   import('@/pages/NotificationsPage').then((m) => ({
     default: m.NotificationsPage,
@@ -139,6 +142,7 @@ export function App() {
                     />
                     <Route path="/attendance" element={<AttendancePage />} />
                     <Route path="/leave" element={<LeavePage />} />
+                    <Route path="/chat" element={<ChatPage />} />
                     <Route
                       path="/notifications"
                       element={<NotificationsPage />}

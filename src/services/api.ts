@@ -21,6 +21,15 @@ import type {
   AttendanceRecord,
   AttendanceUploadResult,
   AuthTokens,
+  ChatItem,
+  ChatMember,
+  ChatMessage,
+  ChatMessagePage,
+  ChatMessagePayload,
+  ChatPerson,
+  ChatPresence,
+  ChatQuery,
+  ChatUnreadCount,
   CommentItem,
   CommentPayload,
   CopyProjectPayload,
@@ -573,4 +582,67 @@ export const leaveApi = {
     apiRequest<LeaveCalendarEntry[]>(
       `/leaves/calendar${buildQueryString({ from, to })}`,
     ),
+};
+
+// ---------- Chat ----------
+export const chatApi = {
+  list: (query: ChatQuery = {}) =>
+    apiRequest<PageResponse<ChatItem>>(
+      `/chats${buildQueryString({ ...query })}`,
+    ),
+  unreadCount: () => apiRequest<ChatUnreadCount>('/chats/unread-count'),
+  people: (query: ListQuery = {}) =>
+    apiRequest<PageResponse<ChatPerson>>(
+      `/chats/users${buildQueryString({ ...query })}`,
+    ),
+  presence: (userIds: number[]) =>
+    apiRequest<ChatPresence[]>(`/chats/presence?userIds=${userIds.join(',')}`),
+  openDirect: (userId: number) =>
+    apiRequest<ChatItem>('/chats/direct', { method: 'POST', body: { userId } }),
+  createGroup: (payload: { name: string; userIds: number[] }) =>
+    apiRequest<ChatItem>('/chats/groups', { method: 'POST', body: payload }),
+  ofProject: (projectId: number) =>
+    apiRequest<ChatItem>(`/projects/${projectId}/chat`),
+  get: (id: number) => apiRequest<ChatItem>(`/chats/${id}`),
+  rename: (id: number, name: string) =>
+    apiRequest<ChatItem>(`/chats/${id}`, { method: 'PUT', body: { name } }),
+  members: (id: number, query: ListQuery = {}) =>
+    apiRequest<PageResponse<ChatMember>>(
+      `/chats/${id}/members${buildQueryString({ ...query })}`,
+    ),
+  addMembers: (id: number, userIds: number[]) =>
+    apiRequest<ChatItem>(`/chats/${id}/members`, {
+      method: 'POST',
+      body: { userIds },
+    }),
+  removeMember: (id: number, userId: number) =>
+    apiRequest<null>(`/chats/${id}/members/${userId}`, { method: 'DELETE' }),
+  messages: (
+    id: number,
+    query: { before?: number; after?: number; limit?: number } = {},
+  ) =>
+    apiRequest<ChatMessagePage>(
+      `/chats/${id}/messages${buildQueryString({ ...query })}`,
+    ),
+  send: (id: number, payload: ChatMessagePayload & { replyToId?: number }) =>
+    apiRequest<ChatMessage>(`/chats/${id}/messages`, {
+      method: 'POST',
+      body: payload,
+    }),
+  markRead: (id: number, messageId: number) =>
+    apiRequest<null>(`/chats/${id}/read`, {
+      method: 'PATCH',
+      body: { messageId },
+    }),
+  message: (messageId: number) =>
+    apiRequest<ChatMessage>(`/chat-messages/${messageId}`),
+  editMessage: (messageId: number, payload: ChatMessagePayload) =>
+    apiRequest<ChatMessage>(`/chat-messages/${messageId}`, {
+      method: 'PUT',
+      body: payload,
+    }),
+  deleteMessage: (messageId: number, target: 'ME' | 'EVERYONE') =>
+    apiRequest<null>(`/chat-messages/${messageId}?for=${target}`, {
+      method: 'DELETE',
+    }),
 };

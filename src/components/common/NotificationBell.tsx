@@ -33,7 +33,8 @@ export function NotificationBell() {
 
   const markReadMut = useMutation({
     mutationFn: (id: number) => notificationsApi.markRead(id),
-    onSuccess: () => {
+    // Reading a chat removes its notification, so 404 is fine here too
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });

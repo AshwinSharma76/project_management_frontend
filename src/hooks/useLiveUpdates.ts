@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
+import { emitChatEvent } from '@/features/chat/chatEvents';
+import { refreshPresence } from '@/features/chat/chatCache';
 import { startLiveUpdates, type LiveConnectionState } from '@/services/live';
 import type { LiveEvent, LiveResource } from '@/types/api';
 
@@ -33,6 +35,9 @@ function invalidateForResource(
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'my'] });
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      // Who can read or write a project chat depends on the project
+      void queryClient.invalidateQueries({ queryKey: ['chats', 'list'] });
+      void queryClient.invalidateQueries({ queryKey: ['chats', 'detail'] });
       if (id || projectId) {
         const pid = projectId ?? id;
         void queryClient.invalidateQueries({ queryKey: ['project', pid] });
@@ -146,6 +151,28 @@ function invalidateForResource(
     case 'SHIFT':
       void queryClient.invalidateQueries({ queryKey: ['shifts'] });
       break;
+    case 'CHAT':
+      void queryClient.invalidateQueries({ queryKey: ['chats', 'list'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['chats', 'unread-count'],
+      });
+      if (id) {
+        void queryClient.invalidateQueries({
+          queryKey: ['chats', 'detail', id],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ['chats', 'members', id],
+        });
+        emitChatEvent({ type: 'chat', id });
+      }
+      break;
+    case 'CHAT_MESSAGE':
+      void queryClient.invalidateQueries({ queryKey: ['chats', 'list'] });
+      if (id) emitChatEvent({ type: 'message', id });
+      break;
+    case 'PRESENCE':
+      // Handled for the whole batch in one request
+      break;
   }
 }
 
@@ -175,13 +202,26 @@ export function useLiveUpdates(): LiveConnectionState {
       if (sawReady) {
         if (hasConnectedOnce.current) {
           void queryClient.invalidateQueries();
+          emitChatEvent({ type: 'ready' });
+          return;
         } else {
           hasConnectedOnce.current = true;
           void queryClient.invalidateQueries({
             queryKey: ['notifications', 'unread-count'],
           });
+          // Messages can arrive between loading the page and connecting
+          void queryClient.invalidateQueries({ queryKey: ['chats'] });
+          emitChatEvent({ type: 'ready' });
         }
-        return;
+      }
+
+      const onlineChanged = batch.flatMap((ev) =>
+        ev.type === 'change' && ev.resource === 'PRESENCE' && ev.id
+          ? [ev.id]
+          : [],
+      );
+      if (onlineChanged.length > 0) {
+        void refreshPresence(queryClient, onlineChanged);
       }
 
       const seen = new Set<string>();
@@ -227,6 +267,8 @@ export function useLiveUpdates(): LiveConnectionState {
       void queryClient.invalidateQueries({
         queryKey: ['notifications', 'unread-count'],
       });
+      void queryClient.invalidateQueries({ queryKey: ['chats'] });
+      emitChatEvent({ type: 'ready' });
     }, 60000);
     return () => clearInterval(interval);
   }, [state, isAuthenticated, queryClient]);
